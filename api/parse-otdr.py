@@ -100,7 +100,7 @@ def apply_compliance(events: list) -> dict:
                                  "reason": f"Connector loss {loss:.3f} dB exceeds {CONNECTOR_LOSS_MAX_DB} dB"})
             else:
                 ev["status"] = "PASS"
-            if refl < -REFLECTION_MIN_DB:
+            if abs(refl) < REFLECTION_MIN_DB:
                 warnings.append({"event_number": ev["event_number"],
                                  "reason": f"Return loss {abs(refl):.1f} dB below {REFLECTION_MIN_DB} dB"})
         elif et == "END_OF_FIBER":

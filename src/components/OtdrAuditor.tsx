@@ -3,6 +3,12 @@ import { useRef, useState } from "react";
 import exifr from "exifr";
 import { OtdrParseResult, PhotoAuditResult } from "@/types";
 import { osGridToLatLon, haversine, arrayBufferToBase64 } from "@/lib/osGrid";
+import {
+  createSampleGeotaggedPhoto,
+  createSampleSorBase64,
+  SAMPLE_PHOTO_LAT,
+  SAMPLE_PHOTO_LON,
+} from "@/lib/sampleEvidence";
 import { useEffect } from "react";
 import { saveOtdrSnapshot } from "@/lib/store";
 
@@ -48,12 +54,14 @@ export default function OtdrAuditor() {
 
   function getExpectedLatLon(): [number, number] | null {
     if (coordMode === "os_grid") {
+      if (!expectedEast.trim() || !expectedNorth.trim()) return null;
       const e = Number(expectedEast), n = Number(expectedNorth);
-      if (!isFinite(e) || !isFinite(n) || !e || !n) return null;
+      if (!Number.isFinite(e) || !Number.isFinite(n) || !e || !n) return null;
       return osGridToLatLon(e, n);
     }
+    if (!expectedLat.trim() || !expectedLon.trim()) return null;
     const la = Number(expectedLat), lo = Number(expectedLon);
-    if (!isFinite(la) || !isFinite(lo)) return null;
+    if (!Number.isFinite(la) || !Number.isFinite(lo)) return null;
     return [la, lo];
   }
 
@@ -91,13 +99,13 @@ export default function OtdrAuditor() {
     });
   }, [sorResult, photoResults]);
 
-  async function handlePhotoUpload(files: FileList) {
+  async function handlePhotoUpload(files: FileList | File[], overrideTarget?: [number, number]) {
     setPhotoLoading(true);
     setPhotoError("");
     try {
-      const target = getExpectedLatLon();
+      const target = overrideTarget ?? getExpectedLatLon();
       if (!target) {
-        throw new Error("Enter expected coordinates before uploading photos");
+        throw new Error("Enter both latitude and longitude (or eastings and northings) before uploading photos");
       }
       const [expLat, expLon] = target;
       const additions: typeof photoResults = [];
@@ -106,10 +114,14 @@ export default function OtdrAuditor() {
         try {
           const gps = await exifr.gps(file);
           const meta = await exifr.parse(file, ["DateTimeOriginal", "Make", "Model"]);
-          if (!gps || typeof gps.latitude !== "number" || typeof gps.longitude !== "number") {
+          if (!gps || !Number.isFinite(gps.latitude) || !Number.isFinite(gps.longitude)) {
             additions.push({
               file_name: file.name,
-              result: { has_gps: false, verdict: "FAIL", reason: "No GPS data in EXIF" },
+              result: {
+                has_gps: false,
+                verdict: "FAIL",
+                reason: "No valid GPS data in EXIF (photo has no location tags or invalid GPS values)",
+              },
             });
             continue;
           }
@@ -144,6 +156,39 @@ export default function OtdrAuditor() {
     }
   }
 
+async function handleSampleSor() {
+  setSorLoading(true);
+  setSorError("");
+  try {
+    const res = await fetch("/api/parse-otdr", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        file_name: "SAMPLE_MIXED_PASS_FAIL.sor",
+        file_base64: createSampleSorBase64(),
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Parse failed");
+    setSorResult(data);
+  } catch (e) {
+    setSorError((e as Error).message);
+  } finally {
+    setSorLoading(false);
+  }
+}
+
+  async function handleSamplePhoto() {
+    const expectedLat = SAMPLE_PHOTO_LAT + 0.00005; // ~5.5m north of photo -> PASS with distance shown
+    const expectedLon = SAMPLE_PHOTO_LON;
+    setCoordMode("wgs84");
+    setExpectedLat(expectedLat.toFixed(6));
+    setExpectedLon(expectedLon.toFixed(6));
+    setTolerance(100);
+    const file = await createSampleGeotaggedPhoto(SAMPLE_PHOTO_LAT, SAMPLE_PHOTO_LON);
+    await handlePhotoUpload([file], [expectedLat, expectedLon]);
+  }
+
   const sorPassed = sorResult?.verdict.passed === true;
   const allPhotosPassed = photoResults.length > 0 && photoResults.every((p) => p.result.verdict === "PASS");
   const hasAnyEvidence = sorResult !== null || photoResults.length > 0;
@@ -173,10 +218,16 @@ export default function OtdrAuditor() {
 
         <input ref={sorInputRef} type="file" accept=".sor" className="hidden"
                onChange={(e) => { const f = e.target.files?.[0]; if (f) handleSorUpload(f); }} />
-        <button onClick={() => sorInputRef.current?.click()} disabled={sorLoading}
-                className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 px-4 py-2 rounded text-sm">
-          {sorLoading ? "Parsing..." : "Upload .sor"}
-        </button>
+        <div className="flex gap-2 flex-wrap">
+          <button onClick={() => sorInputRef.current?.click()} disabled={sorLoading}
+                  className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 px-4 py-2 rounded text-sm">
+            {sorLoading ? "Parsing..." : "Upload .sor"}
+          </button>
+          <button onClick={handleSampleSor} disabled={sorLoading}
+                  className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 disabled:opacity-50 px-4 py-2 rounded text-sm">
+            Test Sample .sor (Mixed PASS/FAIL)
+          </button>
+        </div>
 
         {sorError && <div className="text-xs text-red-400 bg-red-950/40 border border-red-900 rounded px-2 py-1.5">{sorError}</div>}
 
@@ -246,18 +297,18 @@ export default function OtdrAuditor() {
           </div>
 
           {coordMode === "os_grid" ? (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input type="number" value={expectedEast} onChange={(e) => setExpectedEast(e.target.value)}
-                     placeholder="Eastings (545200)" className="bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm" />
+                     placeholder="Eastings (545200)" className="w-full min-w-0 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm" />
               <input type="number" value={expectedNorth} onChange={(e) => setExpectedNorth(e.target.value)}
-                     placeholder="Northings (258300)" className="bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm" />
+                     placeholder="Northings (258300)" className="w-full min-w-0 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm" />
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input type="number" step="0.000001" value={expectedLat} onChange={(e) => setExpectedLat(e.target.value)}
-                     placeholder="Latitude" className="bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm" />
+                     placeholder="Latitude (e.g. 51.794701)" className="w-full min-w-0 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm" />
               <input type="number" step="0.000001" value={expectedLon} onChange={(e) => setExpectedLon(e.target.value)}
-                     placeholder="Longitude" className="bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm" />
+                     placeholder="Longitude (e.g. -0.123456)" className="w-full min-w-0 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm" />
             </div>
           )}
 
@@ -271,10 +322,16 @@ export default function OtdrAuditor() {
 
         <input ref={photoInputRef} type="file" accept="image/jpeg,image/jpg" multiple className="hidden"
                onChange={(e) => { if (e.target.files) handlePhotoUpload(e.target.files); }} />
-        <button onClick={() => photoInputRef.current?.click()} disabled={photoLoading}
-                className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 px-4 py-2 rounded text-sm">
-          {photoLoading ? "Auditing..." : "Upload Photos"}
-        </button>
+        <div className="flex gap-2 flex-wrap">
+          <button onClick={() => photoInputRef.current?.click()} disabled={photoLoading}
+                  className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 px-4 py-2 rounded text-sm">
+            {photoLoading ? "Auditing..." : "Upload Photos"}
+          </button>
+          <button onClick={handleSamplePhoto} disabled={photoLoading}
+                  className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 disabled:opacity-50 px-4 py-2 rounded text-sm">
+            Test Sample Geotagged Photo
+          </button>
+        </div>
 
         {photoError && <div className="text-xs text-red-400 bg-red-950/40 border border-red-900 rounded px-2 py-1.5">{photoError}</div>}
 
