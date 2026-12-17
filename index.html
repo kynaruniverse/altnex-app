@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Altnex | FTTP Delivery Engine</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="navbar">
+      <div class="brand">
+        <span class="logo-icon">⚡</span>
+        <div>
+          <h1>ALTNEX</h1>
+          <p class="tagline">FTTP Project Intelligence</p>
+        </div>
+      </div>
+      <div class="sprint-badge">
+        <span class="dot live"></span> Bi-Weekly Sprint: <strong>700 THP Target</strong>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="dashboard-grid">
+      
+      <!-- Top Metrics Bar -->
+      <section class="metrics-row">
+        <div class="card metric-card">
+          <span class="metric-label">Completed THP</span>
+          <div class="metric-value" id="completedThpVal">0</div>
+          <span class="metric-sub" id="targetPctVal">0% of 700 Target</span>
+        </div>
+
+        <div class="card metric-card">
+          <span class="metric-label">Sprint Days Remaining</span>
+          <div class="metric-value" id="daysLeftVal">5</div>
+          <span class="metric-sub">End of 2-Week Sprint</span>
+        </div>
+
+        <div class="card metric-card">
+          <span class="metric-label">Pace Required</span>
+          <div class="metric-value" id="paceVal">0</div>
+          <span class="metric-sub">THP / day remaining</span>
+        </div>
+
+        <div class="card metric-card accent-card">
+          <span class="metric-label">Client Update Status</span>
+          <div class="metric-value" style="font-size: 1.3rem; margin-top: 6px;" id="statusBadge">Ready to Draft</div>
+          <span class="metric-sub">Auto-formatted email</span>
+        </div>
+      </section>
+
+      <!-- Input Panel & Calculator -->
+      <section class="card input-card">
+        <h2>📥 QGIS Layer & Data Input</h2>
+        <p class="section-desc">Upload a QGIS exported layer (.json / .geojson / .csv) or enter completed counts manually.</p>
+
+        <div class="input-tabs">
+          <button class="tab-btn active" onclick="switchTab('fileTab')">File Upload (QGIS)</button>
+          <button class="tab-btn" onclick="switchTab('manualTab')">Quick Manual Entry</button>
+        </div>
+
+        <!-- Tab 1: File Upload -->
+        <div id="fileTab" class="tab-content active">
+          <div class="drop-zone" id="dropZone">
+            <span class="upload-icon">📄</span>
+            <p><strong>Click or Drag QGIS Layer Here</strong></p>
+            <p class="small-text">Supports .geojson, .json, or exported CSV</p>
+            <input type="file" id="fileInput" accept=".json,.geojson,.csv" />
+          </div>
+          <div id="fileSummary" class="file-summary hidden"></div>
+        </div>
+
+        <!-- Tab 2: Manual Input -->
+        <div id="manualTab" class="tab-content">
+          <div class="form-group">
+            <label>Completed Premises Count (THP)</label>
+            <input type="number" id="manualThp" placeholder="e.g. 510" value="510" />
+          </div>
+          <div class="form-group">
+            <label>Completed Streets / Polygons (comma separated)</label>
+            <input type="text" id="manualStreets" placeholder="High Street, Station Road, Park Lane" value="High Street, Church Lane, Meadow Way" />
+          </div>
+          <button class="btn btn-secondary" onclick="applyManualData()">Update Calculations</button>
+        </div>
+
+        <!-- Sprint Settings -->
+        <div class="sprint-settings">
+          <h3>Sprint Parameters</h3>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Client Name</label>
+              <input type="text" id="clientName" value="Openreach / Altnets Build Team" />
+            </div>
+            <div class="form-group">
+              <label>Build Sector / Polygon</label>
+              <input type="text" id="polygonName" value="Polygon B2 - Sector 4" />
+            </div>
+            <div class="form-group">
+              <label>Bi-Weekly Target (THP)</label>
+              <input type="number" id="targetThp" value="700" />
+            </div>
+            <div class="form-group">
+              <label>Days Remaining</label>
+              <input type="number" id="sprintDays" value="4" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Client Email Generator Output -->
+      <section class="card output-card">
+        <div class="card-header">
+          <h2>✉️ Generated Client Update Email</h2>
+          <button class="btn btn-primary" onclick="copyEmailText()">📋 Copy Email to Clipboard</button>
+        </div>
+        <div class="email-preview-box">
+          <pre id="emailText">Loading email preview...</pre>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
