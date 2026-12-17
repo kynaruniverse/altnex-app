@@ -7,6 +7,8 @@ import EmailPreview from "@/components/EmailPreview";
 import { PremiseFeature, SprintMetrics } from "@/types";
 import { isRFS } from "@/lib/geojsonParser";
 import { generateClientEmail } from "@/lib/emailGenerator";
+import { useEffect } from "react";
+import { saveThpSnapshot } from "@/lib/store";
 
 function addDays(iso: string, days: number): string {
   const d = new Date(iso);
@@ -85,6 +87,53 @@ export default function Home() {
     const label = `Bi-Weekly Sprint (${sprintStart} → ${addDays(sprintStart, sprintDays - 1)})`;
     return generateClientEmail(metrics, label, streets, polygons);
   }, [features, manualStreets, excludedStreets, metrics, sprintStart, sprintDays]);
+
+const thpSnapshotData = useMemo(() => {
+  if (features.length === 0 && manualCompleted === "") return null;
+  const rfs = features.filter(isRFS);
+  const streetMap = new Map<string, { polygon: string; count: number }>();
+  rfs.forEach((f) => {
+    const s = f.street_name || "Unknown Street";
+    const existing = streetMap.get(s);
+    if (existing) existing.count++;
+    else streetMap.set(s, { polygon: f.polygon_id || "Unassigned", count: 1 });
+  });
+  manualStreets.forEach((ms) => {
+    if (excludedStreets.includes(ms.name)) return;
+    const existing = streetMap.get(ms.name);
+    if (existing) existing.count += ms.count;
+    else streetMap.set(ms.name, { polygon: "Manual", count: ms.count });
+  });
+  const streets = Array.from(streetMap.entries())
+    .filter(([name]) => !excludedStreets.includes(name))
+    .map(([name, v]) => ({ name, polygon: v.polygon, count: v.count }));
+  const polyMap = new Map<string, number>();
+  rfs.forEach((f) => {
+    const p = f.polygon_id || "Unassigned";
+    polyMap.set(p, (polyMap.get(p) || 0) + 1);
+  });
+  const polygons = Array.from(polyMap.entries()).map(([name, count]) => ({ name, count }));
+  return { streets, polygons };
+}, [features, manualCompleted, manualStreets, excludedStreets]);
+
+  useEffect(() => {
+    if (!thpSnapshotData) return;
+    saveThpSnapshot({
+      completed_thp: metrics.completed_thp,
+      target_thp: metrics.target_thp,
+      percent_complete: metrics.percent_complete,
+      sprint_days: metrics.sprint_days,
+      days_elapsed: metrics.days_elapsed,
+      days_remaining: metrics.days_remaining,
+      pace_required: metrics.pace_required,
+      pace_actual: metrics.pace_actual,
+      on_track: metrics.on_track,
+      sprint_start: sprintStart,
+      streets: thpSnapshotData.streets,
+      polygons: thpSnapshotData.polygons,
+      last_updated: new Date().toISOString(),
+    });
+  }, [thpSnapshotData, metrics, sprintStart]);
 
   async function copyEmail() {
     await navigator.clipboard.writeText(`Subject: ${email.subject}\n\n${email.body}`);

@@ -1,0 +1,338 @@
+import {
+  Permit, A55Blockage, PermitRisk, BlockageRisk, SentinelAlert, RiskLevel,
+} from "@/types";
+import { addWorkingDays, workingDaysBetween, calendarDaysBetween } from "./workingDays";
+
+export const S74_RATE_TRAFFIC_SENSITIVE = 10000;      // Cat 0-2
+export const S74_RATE_NON_TRAFFIC_SENSITIVE = 2500;   // Cat 3-4
+export const A55B_WORKING_DAYS = 5;
+export const GEO_MATCH_RADIUS_M = 50;
+
+/* ---------- CSV parsing ---------- */
+
+function splitCSVLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = "", inQ = false;
+  for (const ch of line) {
+    if (ch === '"') inQ = !inQ;
+    else if (ch === "," && !inQ) { out.push(cur); cur = ""; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out.map((v) => v.trim());
+}
+
+function normalizeHeaders(headers: string[]): string[] {
+  return headers.map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ""));
+}
+
+function pick(row: Record<string, string>, keys: string[]): string {
+  for (const k of keys) if (row[k]) return row[k];
+  return "";
+}
+
+function parseDate(s: string): string {
+  if (!s) return "";
+  const t = s.trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(t)) return t.slice(0, 10);
+  const m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  return "";
+}
+
+export function parsePermitsCSV(content: string): Permit[] {
+  const lines = content.trim().split(/\r?\n/);
+  if (lines.length < 2) return [];
+  const headers = normalizeHeaders(splitCSVLine(lines[0]));
+  const permits: Permit[] = [];
+  for (let i = 1; i < lines.length; i++) {
+    if (!lines[i].trim()) continue;
+    const vals = splitCSVLine(lines[i]);
+    const row: Record<string, string> = {};
+    headers.forEach((h, idx) => (row[h] = vals[idx] ?? ""));
+
+    const rc = Number(pick(row, ["roadcategory", "roadcat", "rc"]));
+    const east = Number(pick(row, ["eastings", "easting", "x"]));
+    const north = Number(pick(row, ["northings", "northing", "y"]));
+
+    permits.push({
+      permit_reference: pick(row, ["permitreferencenumber", "permitnumber", "permitid", "permitreference", "permitref"]),
+      usrn: pick(row, ["usrn"]),
+      highway_authority: pick(row, ["highwayauthority", "authority", "ha"]),
+      street_name: pick(row, ["streetname", "street"]),
+      road_category: ([0, 1, 2, 3, 4].includes(rc) ? rc : 3) as Permit["road_category"],
+      traffic_management_type: pick(row, ["trafficmanagementtype", "tmtype", "trafficmanagement"]),
+      proposed_start_date: parseDate(pick(row, ["proposedstartdate", "startdate", "start"])),
+      proposed_end_date: parseDate(pick(row, ["proposedenddate", "enddate", "end"])),
+      work_status: pick(row, ["workstatus", "status"]),
+      a55_blockage_ref: pick(row, ["a55reference", "a55ref", "a55blockageref", "a55blockagereference"]) || undefined,
+      eastings: isFinite(east) && east > 0 ? east : undefined,
+      northings: isFinite(north) && north > 0 ? north : undefined,
+    });
+  }
+  return permits.filter((p) => p.permit_reference);
+}
+
+export function parseBlockagesCSV(content: string): A55Blockage[] {
+  const lines = content.trim().split(/\r?\n/);
+  if (lines.length < 2) return [];
+  const headers = normalizeHeaders(splitCSVLine(lines[0]));
+  const blockages: A55Blockage[] = [];
+  for (let i = 1; i < lines.length; i++) {
+    if (!lines[i].trim()) continue;
+    const vals = splitCSVLine(lines[i]);
+    const row: Record<string, string> = {};
+    headers.forEach((h, idx) => (row[h] = vals[idx] ?? ""));
+
+    const east = Number(pick(row, ["eastings", "easting", "x"]));
+    const north = Number(pick(row, ["northings", "northing", "y"]));
+    const statusRaw = pick(row, ["status", "workstatus"]).toUpperCase();
+    let status: A55Blockage["status"] = "REPORTED";
+    if (statusRaw.includes("A55B") || statusRaw.includes("SUBMIT")) status = "A55B_SUBMITTED";
+    else if (statusRaw.includes("REPAIR") || statusRaw.includes("COMPLETE")) status = "REPAIRED";
+    else if (statusRaw.includes("PROGRESS") || statusRaw.includes("ACTIVE")) status = "IN_PROGRESS";
+
+    blockages.push({
+      blockage_ref: pick(row, ["blockagereference", "blockageref", "a55reference", "a55ref", "ref"]),
+      eastings: isFinite(east) ? east : 0,
+      northings: isFinite(north) ? north : 0,
+      usrn: pick(row, ["usrn"]) || undefined,
+      reported_date: parseDate(pick(row, ["reporteddate", "datereported", "reported"])),
+      repair_completed_date: parseDate(pick(row, ["repaircompleted", "repairdate", "completeddate", "repairstart"])),
+      status,
+      notes: pick(row, ["notes", "comments"]) || undefined,
+    });
+  }
+  return blockages.filter((b) => b.blockage_ref);
+}
+
+/* ---------- Risk evaluation ---------- */
+
+function dailyRate(roadCategory: number): number {
+  return roadCategory <= 2 ? S74_RATE_TRAFFIC_SENSITIVE : S74_RATE_NON_TRAFFIC_SENSITIVE;
+}
+
+function statusPhase(status: string): "ACTIVE" | "COMPLETED" | "SCHEDULED" | "CANCELLED" {
+  const s = status.toLowerCase();
+  if (s.includes("cancel") || s.includes("withdraw")) return "CANCELLED";
+  if (s.includes("complete") || s.includes("closed") || s === "works closed") return "COMPLETED";
+  if (s.includes("progress") || s.includes("started") || s.includes("in progress")) return "ACTIVE";
+  if (s.includes("proposed") || s.includes("planned") || s.includes("granted") || s.includes("permit")) return "SCHEDULED";
+  return "SCHEDULED";
+}
+
+export function evaluatePermit(permit: Permit, today: Date = new Date()): PermitRisk {
+  const end = permit.proposed_end_date ? new Date(permit.proposed_end_date) : null;
+  const rate = dailyRate(permit.road_category);
+  const phase = statusPhase(permit.work_status);
+
+  if (phase === "CANCELLED" || !end) {
+    return {
+      permit, risk_level: "IGNORE", days_remaining: 0, daily_charge: rate,
+      current_exposure: 0, days_of_exposure: 0, recommendation: "Cancelled or no end date.",
+    };
+  }
+
+  const daysRemaining = calendarDaysBetween(today, end);
+
+  if (phase === "SCHEDULED") {
+    return {
+      permit, risk_level: "SCHEDULED", days_remaining: daysRemaining, daily_charge: rate,
+      current_exposure: 0, days_of_exposure: 0,
+      recommendation: daysRemaining <= 3
+        ? "Permit starts soon — confirm resources ready."
+        : "Scheduled — no immediate action.",
+    };
+  }
+
+  if (phase === "COMPLETED") {
+    const overrun = daysRemaining < 0 ? Math.abs(daysRemaining) : 0;
+    return {
+      permit, risk_level: "CLOSED", days_remaining: daysRemaining, daily_charge: rate,
+      current_exposure: overrun * rate, days_of_exposure: overrun,
+      recommendation: overrun > 0
+        ? `Historical overrun of ${overrun} day(s) — potential Section 74 charge of £${(overrun * rate).toLocaleString()}.`
+        : "Completed within permit window.",
+    };
+  }
+
+  // ACTIVE
+  if (daysRemaining < 0) {
+    const overrun = Math.abs(daysRemaining);
+    return {
+      permit, risk_level: "CRITICAL", days_remaining: daysRemaining, daily_charge: rate,
+      current_exposure: overrun * rate, days_of_exposure: overrun,
+      recommendation: `OVERRUN by ${overrun} day(s). Estimated exposure £${(overrun * rate).toLocaleString()}. Apply for permit variation IMMEDIATELY. Growing at £${rate.toLocaleString()}/day.`,
+    };
+  }
+  if (daysRemaining <= 3) {
+    return {
+      permit, risk_level: "HIGH", days_remaining: daysRemaining, daily_charge: rate,
+      current_exposure: 0, days_of_exposure: 0,
+      recommendation: `Expires in ${daysRemaining} day(s). Submit permit variation or confirm completion date.`,
+    };
+  }
+  if (daysRemaining <= 7) {
+    return {
+      permit, risk_level: "MEDIUM", days_remaining: daysRemaining, daily_charge: rate,
+      current_exposure: 0, days_of_exposure: 0,
+      recommendation: `Expires in ${daysRemaining} day(s). Review civils progress.`,
+    };
+  }
+  return {
+    permit, risk_level: "LOW", days_remaining: daysRemaining, daily_charge: rate,
+    current_exposure: 0, days_of_exposure: 0,
+    recommendation: "Within permit window.",
+  };
+}
+
+export function evaluateBlockage(
+  blockage: A55Blockage,
+  permits: Permit[],
+  permitRisks: PermitRisk[],
+  today: Date = new Date()
+): BlockageRisk {
+  // Find related permits
+  const related: Permit[] = [];
+  for (const p of permits) {
+    let match = false;
+    if (blockage.blockage_ref && p.a55_blockage_ref && p.a55_blockage_ref === blockage.blockage_ref) match = true;
+    if (blockage.usrn && p.usrn && p.usrn === blockage.usrn) match = true;
+    if (!match && p.eastings && p.northings && blockage.eastings && blockage.northings) {
+      const d = Math.hypot(p.eastings - blockage.eastings, p.northings - blockage.northings);
+      if (d <= GEO_MATCH_RADIUS_M) match = true;
+    }
+    if (match) related.push(p);
+  }
+
+  const relatedRefs = related.map((p) => p.permit_reference);
+  const relatedRisks = permitRisks.filter((pr) => relatedRefs.includes(pr.permit.permit_reference));
+
+  const worstOrder: RiskLevel[] = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "SCHEDULED", "CLOSED", "IGNORE"];
+  const worstRisk: RiskLevel = relatedRisks.length === 0
+    ? "IGNORE"
+    : relatedRisks.reduce<RiskLevel>((worst, pr) => {
+        const wi = worstOrder.indexOf(worst);
+        const ri = worstOrder.indexOf(pr.risk_level);
+        return ri < wi ? pr.risk_level : worst;
+      }, "IGNORE");
+
+  let a55bStatus: BlockageRisk["a55b_status"] = "N/A";
+  let a55bDeadline: string | undefined;
+  let wdToDeadline: number | undefined;
+
+  if (blockage.status === "A55B_SUBMITTED") {
+    a55bStatus = "SUBMITTED";
+  } else if (blockage.status === "REPAIRED" && blockage.repair_completed_date) {
+    const repairDate = new Date(blockage.repair_completed_date);
+    const deadline = addWorkingDays(repairDate, A55B_WORKING_DAYS);
+    a55bDeadline = deadline.toISOString().split("T")[0];
+    wdToDeadline = workingDaysBetween(today, deadline);
+    if (wdToDeadline < 0) a55bStatus = "OVERDUE";
+    else if (wdToDeadline <= 2) a55bStatus = "DUE_SOON";
+    else a55bStatus = "NOT_DUE";
+  }
+
+  let severity: RiskLevel = worstRisk;
+  if (a55bStatus === "OVERDUE") severity = "CRITICAL";
+  else if (a55bStatus === "DUE_SOON" && worstOrder.indexOf(severity) > 1) severity = "HIGH";
+
+  let recommendation = "No action required.";
+  if (a55bStatus === "OVERDUE") {
+    recommendation = `A55b submission is ${Math.abs(wdToDeadline ?? 0)} working day(s) OVERDUE. Submit immediately to preserve A55 reimbursement.`;
+  } else if (a55bStatus === "DUE_SOON") {
+    recommendation = `A55b deadline in ${wdToDeadline} working day(s) (${a55bDeadline}). Prepare submission pack.`;
+  } else if (worstRisk === "CRITICAL" && related.length > 0) {
+    recommendation = `Blockage depends on permit(s) at risk of Section 74 overrun (${relatedRefs.join(", ")}). Escalate to civils delivery.`;
+  } else if (worstRisk === "HIGH") {
+    recommendation = `Blockage linked to permit expiring soon. Confirm repair schedule.`;
+  } else if (blockage.status === "REPAIRED" && !blockage.repair_completed_date) {
+    recommendation = "Marked repaired — add repair completion date to track A55b window.";
+  } else if (blockage.status === "REPORTED") {
+    recommendation = "Reported — awaiting repair scheduling.";
+  } else if (blockage.status === "IN_PROGRESS") {
+    recommendation = "Repair in progress.";
+  }
+
+  return {
+    blockage,
+    a55b_deadline: a55bDeadline,
+    working_days_to_deadline: wdToDeadline,
+    a55b_status: a55bStatus,
+    related_permit_refs: relatedRefs,
+    related_permit_risk: worstRisk,
+    severity,
+    recommendation,
+  };
+}
+
+export function generateAlerts(
+  permitRisks: PermitRisk[],
+  blockageRisks: BlockageRisk[]
+): SentinelAlert[] {
+  const alerts: SentinelAlert[] = [];
+
+  for (const pr of permitRisks) {
+    if (pr.risk_level === "CRITICAL") {
+      alerts.push({
+        severity: "CRITICAL",
+        category: "S74_OVERRUN",
+        title: `Section 74 overrun: ${pr.permit.permit_reference}`,
+        message: `${pr.permit.street_name ?? "Street"} — overrun by ${pr.days_of_exposure} day(s), £${pr.current_exposure.toLocaleString()} exposure and growing at £${pr.daily_charge.toLocaleString()}/day.`,
+        related_ref: pr.permit.permit_reference,
+      });
+    } else if (pr.risk_level === "HIGH") {
+      alerts.push({
+        severity: "HIGH",
+        category: "S74_AT_RISK",
+        title: `Permit expiring in ${pr.days_remaining} day(s): ${pr.permit.permit_reference}`,
+        message: `${pr.permit.street_name ?? "Street"} — ${pr.recommendation}`,
+        related_ref: pr.permit.permit_reference,
+      });
+    }
+  }
+
+  for (const br of blockageRisks) {
+    if (br.a55b_status === "OVERDUE") {
+      alerts.push({
+        severity: "CRITICAL",
+        category: "A55B_OVERDUE",
+        title: `A55b submission OVERDUE: ${br.blockage.blockage_ref}`,
+        message: `${Math.abs(br.working_days_to_deadline ?? 0)} working day(s) past the 5-day window. Submit evidence immediately to preserve reimbursement.`,
+        related_ref: br.blockage.blockage_ref,
+      });
+    } else if (br.a55b_status === "DUE_SOON") {
+      alerts.push({
+        severity: "HIGH",
+        category: "A55B_SOON",
+        title: `A55b deadline in ${br.working_days_to_deadline} working day(s): ${br.blockage.blockage_ref}`,
+        message: `Deadline ${br.a55b_deadline}. Prepare Openreach evidence pack (depth rod, duct seal, labels, reinstatement).`,
+        related_ref: br.blockage.blockage_ref,
+      });
+    } else if (br.severity === "CRITICAL" && br.related_permit_refs.length > 0) {
+      alerts.push({
+        severity: "CRITICAL",
+        category: "BLOCKAGE_CONFLICT",
+        title: `Blockage ${br.blockage.blockage_ref} at risk from permit overrun`,
+        message: `Linked to permit(s): ${br.related_permit_refs.join(", ")}. Escalate to delivery manager.`,
+        related_ref: br.blockage.blockage_ref,
+      });
+    }
+  }
+
+  const sevOrder = { CRITICAL: 0, HIGH: 1, MEDIUM: 2 };
+  return alerts.sort((a, b) => sevOrder[a.severity] - sevOrder[b.severity]);
+}
+
+/* ---------- Sample data for testing ---------- */
+
+export const SAMPLE_PERMITS_CSV = `Permit Reference Number,USRN,Highway Authority,Street Name,Road Category,Traffic Management Type,Proposed Start Date,Proposed End Date,Work Status,Eastings,Northings,A55 Reference
+TSR-2026-001,8401426,Cambridgeshire County Council,High Street,2,Multi-Way Signals,2026-12-10,2026-12-18,In Progress,545200,258300,A55-CB1-8401
+TSR-2026-002,8401427,Cambridgeshire County Council,Mill Road,2,Road Closure,2026-12-12,2026-12-16,In Progress,545350,258420,A55-CB1-8402
+TSR-2026-003,8401428,Cambridgeshire County Council,Station Road,3,Give and Take,2026-12-14,2026-12-30,In Progress,545500,258600,
+TSR-2026-004,8401429,Cambridgeshire County Council,Park Lane,1,Two-Way Signals,2026-12-15,2026-12-19,In Progress,545100,258150,A55-CB1-8404`;
+
+export const SAMPLE_BLOCKAGES_CSV = `Blockage Reference,Eastings,Northings,USRN,Reported Date,Repair Completed,Status,Notes
+A55-CB1-8401,545205,258305,8401426,2026-12-10,2026-12-14,REPAIRED,Duct cleared - awaiting A55b submission
+A55-CB1-8402,545352,258422,8401427,2026-12-12,,IN_PROGRESS,Crew on site
+A55-CB1-8404,545105,258155,8401429,2026-12-15,,REPORTED,Initial survey`;
