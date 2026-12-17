@@ -6,8 +6,8 @@ export function generateClientEmail(
   streets: [string, number][],
   polygons: [string, number][]
 ): { subject: string; body: string } {
-  const streetList = streets.map(([n, c]) => `  • ${n} — ${c} premises`).join("\n");
-  const polygonList = polygons.map(([n, c]) => `  • ${n} — ${c} premises`).join("\n");
+  const streetList = streets.map(([n, c]) => `  • ${n} — ${c} premise${c === 1 ? "" : "s"}`).join("\n");
+  const polygonList = polygons.map(([n, c]) => `  • ${n} — ${c} premise${c === 1 ? "" : "s"}`).join("\n");
   const pct = metrics.percent_complete.toFixed(1);
   const statusLabel = metrics.on_track ? "✅ On Track" : "⚠️ At Risk";
 

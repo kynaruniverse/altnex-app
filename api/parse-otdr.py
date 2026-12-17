@@ -25,14 +25,15 @@ def parse_blocks(data: bytes) -> dict:
         raise ValueError("File too short")
     if data[0:2] != b"Ma":
         raise ValueError(f"Invalid magic {data[0:2]!r}; not a .sor file")
-    blocks, offset = {}, 2
+    blocks, offset = {}, 0
     while offset < len(data) - 5:
         block_id = data[offset:offset + 2]
         size = struct.unpack(">I", data[offset + 2:offset + 6])[0]
         end = offset + 6 + size
-        if end > len(data):        # some producers include the 6-byte header in size
+        if end > len(data) or end <= offset + 6:
+            # Some producers include the 6-byte header in the size field
             end = offset + size
-            if end > len(data):
+            if end > len(data) or end <= offset + 6:
                 break
         blocks[BLOCK_NAMES.get(block_id, block_id.hex())] = data[offset + 6:end]
         offset = end
@@ -113,6 +114,11 @@ def apply_compliance(events: list) -> dict:
 
 def parse_sor(data: bytes) -> dict:
     blocks = parse_blocks(data)
+    if "FxdParams" not in blocks and "KeyEvents" not in blocks:
+        raise ValueError(
+            f"No recognizable OTDR blocks found (saw: {', '.join(blocks.keys()) or 'none'}). "
+            "File may not be valid SR-4731, or the block-size convention differs from what we handle."
+        )
     fxd = parse_fxd(blocks.get("FxdParams", b""))
     events = parse_events(blocks.get("KeyEvents", b""))
     compliance = apply_compliance(events)

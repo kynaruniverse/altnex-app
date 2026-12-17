@@ -51,7 +51,7 @@ export default function QgisUploader({ fileName, featureCount, onParsed, onClear
         <div className="bg-neutral-800 rounded p-3 flex justify-between items-center">
           <div>
             <div className="text-sm font-medium break-all">{fileName}</div>
-            <div className="text-xs text-neutral-400">{featureCount} features parsed</div>
+            <div className="text-xs text-neutral-400">{featureCount} feature{featureCount === 1 ? "" : "s"} parsed</div>
           </div>
           <button
             onClick={() => { onClear(); if (inputRef.current) inputRef.current.value = ""; }}
