@@ -1,0 +1,71 @@
+import { PremiseFeature } from "@/types";
+
+export function parseGeoJSON(content: string): PremiseFeature[] {
+  let data: any;
+  try {
+    data = JSON.parse(content);
+  } catch (e) {
+    throw new Error("Invalid JSON: " + (e as Error).message);
+  }
+  const features = data.features || [];
+  return features.map((f: any) => {
+    const p = f.properties || {};
+    return {
+      premise_id: p.premise_id ?? p.id ?? "",
+      postcode: p.postcode ?? "",
+      street_name: p.street_name ?? p.street ?? "",
+      polygon_id: p.polygon_id ?? p.polygon ?? "",
+      status: p.status ?? "",
+      completion_date: p.completion_date ?? p.completed ?? "",
+      fat_id: p.fat_id,
+      olt_id: p.olt_id,
+      geometry: f.geometry,
+    };
+  });
+}
+
+export function parseCSV(content: string): PremiseFeature[] {
+  const lines = content.trim().split(/\r?\n/);
+  if (lines.length < 2) return [];
+  const headers = lines[0].split(",").map((h) => h.trim().toLowerCase());
+  return lines.slice(1).map((line) => {
+    const values = splitCSVLine(line);
+    const row: Record<string, string> = {};
+    headers.forEach((h, i) => (row[h] = values[i] ?? ""));
+    return {
+      premise_id: row.premise_id ?? row.id ?? "",
+      postcode: row.postcode ?? "",
+      street_name: row.street_name ?? row.street ?? "",
+      polygon_id: row.polygon_id ?? row.polygon ?? "",
+      status: row.status ?? "",
+      completion_date: row.completion_date ?? row.completed ?? "",
+      fat_id: row.fat_id,
+      olt_id: row.olt_id,
+    };
+  });
+}
+
+function splitCSVLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let inQuotes = false;
+  for (const ch of line) {
+    if (ch === '"') inQuotes = !inQuotes;
+    else if (ch === "," && !inQuotes) { out.push(cur); cur = ""; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out.map((v) => v.trim());
+}
+
+export function parseFile(fileName: string, content: string): PremiseFeature[] {
+  const lower = fileName.toLowerCase();
+  if (lower.endsWith(".geojson") || lower.endsWith(".json")) return parseGeoJSON(content);
+  if (lower.endsWith(".csv")) return parseCSV(content);
+  throw new Error("Unsupported format. Use .geojson, .json, or .csv");
+}
+
+export function isRFS(f: PremiseFeature): boolean {
+  const s = (f.status || "").toLowerCase();
+  return s.includes("ready") || s.includes("rfs");
+}
