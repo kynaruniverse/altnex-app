@@ -59,10 +59,21 @@ function splitCSVLine(line: string): string[] {
 }
 
 export function parseFile(fileName: string, content: string): PremiseFeature[] {
+  const trimmed = content.replace(/^\uFEFF/, "").trim();
+
+  // Sniff content first — extension is unreliable on mobile
+  if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+    return parseGeoJSON(content);
+  }
+
   const lower = fileName.toLowerCase();
   if (lower.endsWith(".geojson") || lower.endsWith(".json")) return parseGeoJSON(content);
   if (lower.endsWith(".csv")) return parseCSV(content);
-  throw new Error("Unsupported format. Use .geojson, .json, or .csv");
+
+  // Last resort: looks like CSV?
+  if (content.split(/\r?\n/).length >= 2 && content.includes(",")) return parseCSV(content);
+
+  throw new Error("Unsupported format. Use .geojson, .json, .csv, or .txt");
 }
 
 export function isRFS(f: PremiseFeature): boolean {

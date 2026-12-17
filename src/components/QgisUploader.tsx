@@ -29,7 +29,7 @@ export default function QgisUploader({ fileName, featureCount, onParsed, onClear
     <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 space-y-3">
       <h2 className="text-lg font-semibold">QGIS Layer Upload</h2>
       <p className="text-xs text-neutral-400">
-        Upload exported QGIS layer (.geojson, .json, or .csv) containing completed premise feature points.
+        Upload exported QGIS layer (.geojson, .json, .csv, or .txt) containing completed premise feature points.
       </p>
 
       {!fileName ? (
@@ -45,7 +45,7 @@ export default function QgisUploader({ fileName, featureCount, onParsed, onClear
         >
           <div className="text-4xl mb-2">📁</div>
           <div className="text-sm">Click or drag file here</div>
-          <div className="text-xs text-neutral-500 mt-1">.geojson · .json · .csv</div>
+          <div className="text-xs text-neutral-500 mt-1">.geojson · .json · .csv · .txt</div>
         </div>
       ) : (
         <div className="bg-neutral-800 rounded p-3 flex justify-between items-center">
@@ -71,7 +71,7 @@ export default function QgisUploader({ fileName, featureCount, onParsed, onClear
       <input
         ref={inputRef}
         type="file"
-        accept=".geojson,.json,.csv"
+        accept=".geojson,.json,.csv,.txt,application/json,text/csv,text/plain"
         className="hidden"
         onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }}
       />
