@@ -9,7 +9,8 @@ import CopilotChat from "./CopilotChat";
 
 export default function CommandCenter() {
   const [store, setStore] = useState<StoreSchema>({ thp: null, otdr: null, permits: null });
-  const [refreshedAt, setRefreshedAt] = useState<Date>(new Date());
+  const [refreshedAt, setRefreshedAt] = useState<Date>(() => new Date());
+  const [mounted, setMounted] = useState(false);
 
   function refresh() {
     setStore(loadStore());
@@ -18,6 +19,7 @@ export default function CommandCenter() {
 
   useEffect(() => {
     refresh();
+    setMounted(true);
     const handler = (e: StorageEvent) => {
       if (e.key?.startsWith("altnex.")) refresh();
     };
@@ -95,7 +97,7 @@ export default function CommandCenter() {
         <div>
           <h1 className="text-2xl font-bold">Command Center</h1>
           <p className="text-sm text-neutral-400 mt-1">
-            Unified view · refreshed {refreshedAt.toLocaleTimeString("en-GB")}
+            Unified view{mounted ? ` · refreshed ${refreshedAt.toLocaleTimeString("en-GB")}` : ""}
           </p>
         </div>
         <div className="flex gap-2">

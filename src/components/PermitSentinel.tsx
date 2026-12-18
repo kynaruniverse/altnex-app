@@ -20,7 +20,10 @@ export default function PermitSentinel() {
   const [filterRisk, setFilterRisk] = useState<RiskLevel | "ALL">("ALL");
   const permitRef = useRef<HTMLInputElement>(null);
   const blockageRef = useRef<HTMLInputElement>(null);
-  const [today, setToday] = useState<Date>(new Date());
+  const [today, setToday] = useState<Date>(() => new Date());
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => { setMounted(true); }, []);
 
   const permitRisks: PermitRisk[] = useMemo(
     () => permits.map((p) => evaluatePermit(p, today)),
@@ -136,7 +139,7 @@ export default function PermitSentinel() {
         <div>
           <h1 className="text-2xl font-bold">Permit Sentinel</h1>
           <p className="text-sm text-neutral-400 mt-1">
-            NRSWA Section 74 & A55b monitoring · {today.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
+            NRSWA Section 74 & A55b monitoring{mounted ? ` · ${today.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}` : ""}
           </p>
         </div>
         <div className="flex gap-2">
