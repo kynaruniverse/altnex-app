@@ -85,18 +85,37 @@ export default function SettingsPanel() {
         <h2 className="font-semibold">☁️ Supabase Cloud Sync</h2>
         <p className="text-xs text-neutral-400">
           Optional. Once configured, module uploads write to both localStorage and your Supabase table, so the Command Center can sync across devices.
-          Run the SQL from the setup instructions first.
+          First-time setup: open the SQL Editor in your Supabase project and run{" "}
+          <code className="bg-neutral-800 px-1 rounded">supabase/schema.sql</code> from this repo. Idempotent — safe to re-run
+          after future code updates.
         </p>
 
         <div className="grid grid-cols-1 gap-3">
           <div>
-            <label className="text-xs text-neutral-400 block mb-1">Workspace ID (shared team key, e.g. main or liam-cambridge)</label>
-            <input
-              value={settings.workspaceId}
-              onChange={(e) => update("workspaceId", e.target.value)}
-              placeholder="main"
-              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
-            />
+            <label className="text-xs text-neutral-400 block mb-1">
+              Workspace ID — shared team secret. Anyone with this ID and your Supabase URL can read/write this workspace.
+            </label>
+            <div className="flex gap-2">
+              <input
+                value={settings.workspaceId}
+                onChange={(e) => update("workspaceId", e.target.value)}
+                placeholder="main"
+                className="flex-1 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm font-mono"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const id =
+                    typeof crypto !== "undefined" && "randomUUID" in crypto
+                      ? crypto.randomUUID().replace(/-/g, "")
+                      : Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+                  update("workspaceId", id);
+                }}
+                className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 px-3 py-1.5 rounded text-sm whitespace-nowrap"
+              >
+                Generate
+              </button>
+            </div>
           </div>
           <div>
             <label className="text-xs text-neutral-400 block mb-1">Supabase Project URL</label>
