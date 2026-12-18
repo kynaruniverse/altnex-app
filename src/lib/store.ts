@@ -134,7 +134,8 @@ export async function syncStoreFromSupabase(): Promise<{ ok: boolean; message: s
       const localTime = local?.last_updated ? new Date(local.last_updated).getTime() : 0;
 
       if (!local || cloudTime > localTime) {
-        localStorage.setItem(localKey, JSON.stringify(row.data));
+        const cloudData = { ...(row.data as Record<string, unknown>), last_updated: row.updated_at };
+        localStorage.setItem(localKey, JSON.stringify(cloudData));
         pulled++;
       } else if (local && localTime > cloudTime + 1000) {
         await pushSnapshot(row.module, local);
