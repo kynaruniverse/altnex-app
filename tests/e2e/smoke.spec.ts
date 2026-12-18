@@ -10,13 +10,15 @@ test.describe("ALTNEX smoke tests", () => {
   test("all four routes render without page errors", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-
+  
     for (const route of ["/", "/otdr-auditor", "/permit-sentinel", "/command-center"]) {
       await page.goto(route);
       await page.waitForLoadState("networkidle");
-      const body = await page.locator("body").textContent();
-      expect(body).not.toContain("Application error");
-      expect(body).not.toContain("404: This page");
+      // innerText ignores <script> tags (Next.js embeds the 404 boundary template in the RSC payload)
+      const visibleText = await page.locator("body").innerText();
+      expect(visibleText).not.toContain("Application error");
+      expect(visibleText).not.toContain("404: This page");
+      await expect(page.locator("h1.next-error-h1")).toHaveCount(0);
     }
     expect(errors).toHaveLength(0);
   });

@@ -3,7 +3,7 @@ import { PremiseFeature } from "@/types";
 export function parseGeoJSON(content: string): PremiseFeature[] {
   let data: any;
   try {
-    data = JSON.parse(content);
+    data = JSON.parse(content.replace(/^\uFEFF/, ""));
   } catch (e) {
     throw new Error("Invalid JSON: " + (e as Error).message);
   }
@@ -63,15 +63,15 @@ export function parseFile(fileName: string, content: string): PremiseFeature[] {
 
   // Sniff content first — extension is unreliable on mobile
   if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
-    return parseGeoJSON(content);
+    return parseGeoJSON(trimmed);
   }
 
   const lower = fileName.toLowerCase();
-  if (lower.endsWith(".geojson") || lower.endsWith(".json")) return parseGeoJSON(content);
-  if (lower.endsWith(".csv")) return parseCSV(content);
+  if (lower.endsWith(".geojson") || lower.endsWith(".json")) return parseGeoJSON(trimmed);
+  if (lower.endsWith(".csv")) return parseCSV(trimmed);
 
   // Last resort: looks like CSV?
-  if (content.split(/\r?\n/).length >= 2 && content.includes(",")) return parseCSV(content);
+  if (trimmed.split(/\r?\n/).length >= 2 && trimmed.includes(",")) return parseCSV(trimmed);
 
   throw new Error("Unsupported format. Use .geojson, .json, .csv, or .txt");
 }

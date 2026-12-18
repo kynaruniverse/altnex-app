@@ -274,7 +274,7 @@ function emailResponse(store: StoreSchema): CopilotResponse {
   const email = generateClientEmail(metrics, `Bi-Weekly Sprint (${t.sprint_start})`, streets, polygons);
 
   return {
-    title: "✉️ Draft Client Update",
+    title: "✉️ Client Update Email",
     body: `**Subject:** ${email.subject}\n\n${email.body}`,
     copyText: `Subject: ${email.subject}\n\n${email.body}`,
   };
