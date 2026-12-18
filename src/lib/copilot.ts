@@ -104,7 +104,7 @@ function thpResponse(store: StoreSchema): CopilotResponse {
   const status = t.on_track ? "✅ On Track" : "⚠️ At Risk";
   const topStreets = [...t.streets].sort((a, b) => b.count - a.count).slice(0, 5);
   const streetLines = topStreets.length
-    ? "\n\n**Top streets completed:**\n" + topStreets.map((s) => `  • ${s.name} — ${s.count} premises`).join("\n")
+    ? "\n\n**Top streets completed:**\n" + topStreets.map((s) => `  • ${s.name} — ${s.count} premise${s.count === 1 ? "" : "s"}`).join("\n")
     : "";
 
   return {

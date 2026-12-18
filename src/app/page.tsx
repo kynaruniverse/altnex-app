@@ -24,7 +24,7 @@ export default function Home() {
   const [sprintStart, setSprintStart] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 7);
-    return d.toISOString().split("T")[0];
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   });
   const [sprintDays, setSprintDays] = useState(14);
   const [manualCompleted, setManualCompleted] = useState<number | "">("");
