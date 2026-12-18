@@ -1,7 +1,7 @@
 import {
   Permit, A55Blockage, PermitRisk, BlockageRisk, SentinelAlert, RiskLevel,
 } from "@/types";
-import { addWorkingDays, workingDaysBetween, calendarDaysBetween } from "./workingDays";
+import { addWorkingDays, workingDaysBetween, calendarDaysBetween, parseDateOnly, todayDateOnly } from "./workingDays";
 
 export const S74_RATE_TRAFFIC_SENSITIVE = 10000;      // Cat 0-2
 export const S74_RATE_NON_TRAFFIC_SENSITIVE = 2500;   // Cat 3-4
@@ -122,7 +122,8 @@ function statusPhase(status: string): "ACTIVE" | "COMPLETED" | "SCHEDULED" | "CA
 }
 
 export function evaluatePermit(permit: Permit, today: Date = new Date()): PermitRisk {
-  const end = permit.proposed_end_date ? new Date(permit.proposed_end_date) : null;
+  const todayD = todayDateOnly(today);
+  const end = permit.proposed_end_date ? parseDateOnly(permit.proposed_end_date) : null;
   const rate = dailyRate(permit.road_category);
   const phase = statusPhase(permit.work_status);
 
@@ -133,7 +134,7 @@ export function evaluatePermit(permit: Permit, today: Date = new Date()): Permit
     };
   }
 
-  const daysRemaining = calendarDaysBetween(today, end);
+  const daysRemaining = calendarDaysBetween(todayD, end);
 
   if (phase === "SCHEDULED") {
     return {
@@ -146,13 +147,10 @@ export function evaluatePermit(permit: Permit, today: Date = new Date()): Permit
   }
 
   if (phase === "COMPLETED") {
-    const overrun = daysRemaining < 0 ? Math.abs(daysRemaining) : 0;
     return {
       permit, risk_level: "CLOSED", days_remaining: daysRemaining, daily_charge: rate,
-      current_exposure: overrun * rate, days_of_exposure: overrun,
-      recommendation: overrun > 0
-        ? `Historical overrun of ${overrun} day(s) — potential Section 74 charge of £${(overrun * rate).toLocaleString()}.`
-        : "Completed within permit window.",
+      current_exposure: 0, days_of_exposure: 0,
+      recommendation: "Completed — verify actual completion date on Street Manager if overrun was suspected.",
     };
   }
 
@@ -169,7 +167,9 @@ export function evaluatePermit(permit: Permit, today: Date = new Date()): Permit
     return {
       permit, risk_level: "HIGH", days_remaining: daysRemaining, daily_charge: rate,
       current_exposure: 0, days_of_exposure: 0,
-      recommendation: `Expires in ${daysRemaining} day(s). Submit permit variation or confirm completion date.`,
+      recommendation: daysRemaining === 0
+        ? "Expires TODAY. Submit permit variation or confirm completion today."
+        : `Expires in ${daysRemaining} day(s). Submit permit variation or confirm completion date.`,
     };
   }
   if (daysRemaining <= 7) {
@@ -192,6 +192,7 @@ export function evaluateBlockage(
   permitRisks: PermitRisk[],
   today: Date = new Date()
 ): BlockageRisk {
+  const todayD = todayDateOnly(today);
   // Find related permits
   const related: Permit[] = [];
   for (const p of permits) {
@@ -224,10 +225,10 @@ export function evaluateBlockage(
   if (blockage.status === "A55B_SUBMITTED") {
     a55bStatus = "SUBMITTED";
   } else if (blockage.status === "REPAIRED" && blockage.repair_completed_date) {
-    const repairDate = new Date(blockage.repair_completed_date);
+    const repairDate = parseDateOnly(blockage.repair_completed_date);
     const deadline = addWorkingDays(repairDate, A55B_WORKING_DAYS);
-    a55bDeadline = deadline.toISOString().split("T")[0];
-    wdToDeadline = workingDaysBetween(today, deadline);
+    a55bDeadline = `${deadline.getFullYear()}-${String(deadline.getMonth() + 1).padStart(2, "0")}-${String(deadline.getDate()).padStart(2, "0")}`;
+    wdToDeadline = workingDaysBetween(todayD, deadline);
     if (wdToDeadline < 0) a55bStatus = "OVERDUE";
     else if (wdToDeadline <= 2) a55bStatus = "DUE_SOON";
     else a55bStatus = "NOT_DUE";
@@ -271,8 +272,12 @@ export function generateAlerts(
   blockageRisks: BlockageRisk[]
 ): SentinelAlert[] {
   const alerts: SentinelAlert[] = [];
+  const orderedPermits = [...permitRisks].sort((a, b) => {
+    if (b.current_exposure !== a.current_exposure) return b.current_exposure - a.current_exposure;
+    return a.days_remaining - b.days_remaining;
+  });
 
-  for (const pr of permitRisks) {
+  for (const pr of orderedPermits) {
     if (pr.risk_level === "CRITICAL") {
       alerts.push({
         severity: "CRITICAL",
@@ -285,7 +290,9 @@ export function generateAlerts(
       alerts.push({
         severity: "HIGH",
         category: "S74_AT_RISK",
-        title: `Permit expiring in ${pr.days_remaining} day(s): ${pr.permit.permit_reference}`,
+        title: pr.days_remaining === 0
+          ? `Permit expires today: ${pr.permit.permit_reference}`
+          : `Permit expiring in ${pr.days_remaining} day(s): ${pr.permit.permit_reference}`,
         message: `${pr.permit.street_name ?? "Street"} — ${pr.recommendation}`,
         related_ref: pr.permit.permit_reference,
       });

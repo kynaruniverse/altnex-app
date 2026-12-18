@@ -251,7 +251,7 @@ async function handleSampleSor() {
                     <tr>
                       <th className="text-left py-1">#</th><th className="text-left py-1">Type</th>
                       <th className="text-right py-1">Dist (m)</th><th className="text-right py-1">Loss (dB)</th>
-                      <th className="text-right py-1">Refl (dB)</th><th className="text-left py-1">Status</th>
+                      <th className="text-right py-1 pr-3">Refl (dB)</th><th className="text-left py-1 pl-2">Status</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -261,8 +261,8 @@ async function handleSampleSor() {
                         <td className="py-1">{ev.event_type}</td>
                         <td className="py-1 text-right">{ev.distance_m.toFixed(1)}</td>
                         <td className="py-1 text-right">{ev.splice_loss_db.toFixed(3)}</td>
-                        <td className="py-1 text-right">{ev.reflection_db.toFixed(1)}</td>
-                        <td className={`py-1 font-medium ${ev.status === "PASS" ? "text-green-400" : ev.status === "FAIL" ? "text-red-400" : "text-neutral-400"}`}>
+                        <td className="py-1 text-right pr-3">{ev.reflection_db.toFixed(1)}</td>
+                        <td className={`py-1 font-medium pl-2 ${ev.status === "PASS" ? "text-green-400" : ev.status === "FAIL" ? "text-red-400" : "text-neutral-400"}`}>
                           {ev.status}
                         </td>
                       </tr>

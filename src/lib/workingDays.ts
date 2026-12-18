@@ -1,7 +1,16 @@
 /** UK working-day helpers. Excludes weekends; does NOT account for bank holidays — add a list if needed. */
 
+export function parseDateOnly(iso: string): Date {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
+
+export function todayDateOnly(now: Date = new Date()): Date {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
 export function addWorkingDays(date: Date, days: number): Date {
-  const d = new Date(date);
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   let added = 0;
   const sign = days < 0 ? -1 : 1;
   const abs = Math.abs(days);
@@ -14,20 +23,23 @@ export function addWorkingDays(date: Date, days: number): Date {
 }
 
 export function workingDaysBetween(start: Date, end: Date): number {
-  if (start.getTime() === end.getTime()) return 0;
-  const forward = end > start;
-  const [a, b] = forward ? [start, end] : [end, start];
+  const s = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
+  const e = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
+  if (s === e) return 0;
+  const forward = e > s;
+  let cur = forward ? s : e;
+  const target = forward ? e : s;
   let count = 0;
-  const d = new Date(a);
-  while (d < b) {
-    d.setDate(d.getDate() + 1);
-    const dow = d.getDay();
+  while (cur < target) {
+    cur += 86400000;
+    const dow = new Date(cur).getUTCDay();
     if (dow !== 0 && dow !== 6) count++;
   }
   return forward ? count : -count;
 }
 
 export function calendarDaysBetween(start: Date, end: Date): number {
-  const ms = end.getTime() - start.getTime();
-  return Math.floor(ms / 86400000);
+  const a = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
+  const b = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
+  return Math.round((b - a) / 86400000);
 }

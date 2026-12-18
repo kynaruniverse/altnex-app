@@ -7,13 +7,14 @@ import EmailPreview from "@/components/EmailPreview";
 import { PremiseFeature, SprintMetrics } from "@/types";
 import { isRFS } from "@/lib/geojsonParser";
 import { generateClientEmail } from "@/lib/emailGenerator";
+import { parseDateOnly, todayDateOnly, calendarDaysBetween } from "@/lib/workingDays";
 import { useEffect } from "react";
 import { saveThpSnapshot } from "@/lib/store";
 
 function addDays(iso: string, days: number): string {
-  const d = new Date(iso);
+  const d = parseDateOnly(iso);
   d.setDate(d.getDate() + days);
-  return d.toISOString().split("T")[0];
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 export default function Home() {
@@ -37,11 +38,11 @@ export default function Home() {
 
   const metrics: SprintMetrics = useMemo(() => {
     const completed = manualCompleted !== "" ? Number(manualCompleted) : autoCompleted;
-    const start = new Date(sprintStart);
-    const now = new Date();
+    const start = parseDateOnly(sprintStart);
+    const now = todayDateOnly();
     const elapsed = Math.max(
       0,
-      Math.min(sprintDays, Math.floor((now.getTime() - start.getTime()) / 86400000) + 1)
+      Math.min(sprintDays, calendarDaysBetween(start, now) + 1)
     );
     const remaining = Math.max(0, sprintDays - elapsed);
     const pct = targetTHP > 0 ? (completed / targetTHP) * 100 : 0;

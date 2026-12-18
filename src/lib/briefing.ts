@@ -69,7 +69,7 @@ export function generateBriefing(store: StoreSchema): BriefingOutput {
     }
   }
   if (store.otdr && store.otdr.files_failed > 0) {
-    riskLines.push(`🟠 ${store.otdr.files_failed} OTDR file(s) failed compliance — AfP gate locked`);
+    riskLines.push(`🟠 ${store.otdr.files_failed} evidence file(s) failed compliance — AfP gate locked`);
     if (worstSeverity < 1) { worstSeverity = 1; headline = "OTDR failures outstanding"; }
   }
 
@@ -130,7 +130,7 @@ export function generateBriefing(store: StoreSchema): BriefingOutput {
 function pickTopAction(store: StoreSchema): string | null {
   if (store.permits) {
     const overrun = store.permits.alerts.find((a) => a.category === "S74_OVERRUN");
-    if (overrun) return `Apply for permit variation on ${overrun.related_ref} — exposure growing at £${store.permits.daily_burn.toLocaleString()}/day.`;
+    if (overrun) return `${overrun.title} — ${overrun.message} Apply for permit variation immediately.`;
     const a55Overdue = store.permits.alerts.find((a) => a.category === "A55B_OVERDUE");
     if (a55Overdue) return `Submit A55b pack for ${a55Overdue.related_ref} immediately — deadline passed.`;
     const a55Soon = store.permits.alerts.find((a) => a.category === "A55B_SOON");
