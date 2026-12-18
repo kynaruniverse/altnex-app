@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { answerQuery, CopilotResponse } from "@/lib/copilot";
 import { StoreSchema } from "@/lib/store";
+import { loadSettings } from "@/lib/settings";
 
 interface Message {
   role: "user" | "bot";
@@ -29,16 +30,43 @@ export default function CopilotChat({ store }: { store: StoreSchema }) {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages]);
 
-  function send(text: string) {
+  async function send(text: string) {
     const trimmed = text.trim();
     if (!trimmed) return;
-    const response = answerQuery(trimmed, store);
+    setInput("");
+    setMessages((prev) => [...prev, { role: "user", content: trimmed }]);
+  
+    let response: CopilotResponse | null = null;
+    const settings = loadSettings();
+    if (settings.llmProvider !== "none" && settings.llmApiKey.trim()) {
+      try {
+        const res = await fetch("/api/copilot", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            query: trimmed,
+            store,
+            provider: settings.llmProvider,
+            api_key: settings.llmApiKey,
+            model: settings.llmModel || undefined,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.title && data.body) {
+            response = data as CopilotResponse;
+          }
+        }
+      } catch {
+        // fall through to rule-based
+      }
+    }
+    if (!response) response = answerQuery(trimmed, store);
+  
     setMessages((prev) => [
       ...prev,
-      { role: "user", content: trimmed },
-      { role: "bot", content: response.title, response },
+      { role: "bot", content: response!.title, response: response! },
     ]);
-    setInput("");
     inputRef.current?.focus();
   }
 

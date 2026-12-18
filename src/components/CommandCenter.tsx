@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { loadStore, clearAllSnapshots, staleness, StoreSchema } from "@/lib/store";
+import { loadStore, clearAllSnapshots, staleness, StoreSchema, syncStoreFromSupabase } from "@/lib/store";
 import { generateBriefing } from "@/lib/briefing";
 import { generateMetricsCSV, downloadCSV } from "@/lib/powerbi";
 import BriefingCard from "./BriefingCard";
@@ -20,11 +20,14 @@ export default function CommandCenter() {
   useEffect(() => {
     refresh();
     setMounted(true);
+    void syncStoreFromSupabase().then((r) => {
+      if (r.ok) refresh();
+    });
     const handler = (e: StorageEvent) => {
-      if (e.key?.startsWith("altnex.")) refresh();
-    };
-    window.addEventListener("storage", handler);
-    return () => window.removeEventListener("storage", handler);
+    if (e.key?.startsWith("altnex.")) refresh();
+  };
+  window.addEventListener("storage", handler);
+  return () => window.removeEventListener("storage", handler);
   }, []);
 
   function handleExport() {

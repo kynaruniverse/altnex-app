@@ -1,5 +1,7 @@
 "use client";
 
+import { pushSnapshot, fetchSnapshots } from "./supabaseSync";
+
 const KEYS = {
   thp: "altnex.thp.v1",
   otdr: "altnex.otdr.v1",
@@ -68,17 +70,26 @@ function safeParse<T>(raw: string | null): T | null {
 
 export function saveThpSnapshot(s: ThpSnapshot) {
   if (typeof window === "undefined") return;
-  try { localStorage.setItem(KEYS.thp, JSON.stringify(s)); } catch {}
+  try {
+    localStorage.setItem(KEYS.thp, JSON.stringify(s));
+    void pushSnapshot("thp", s);
+  } catch {}
 }
 
 export function saveOtdrSnapshot(s: OtdrSnapshot) {
   if (typeof window === "undefined") return;
-  try { localStorage.setItem(KEYS.otdr, JSON.stringify(s)); } catch {}
+  try {
+    localStorage.setItem(KEYS.otdr, JSON.stringify(s));
+    void pushSnapshot("otdr", s);
+  } catch {}
 }
 
 export function savePermitsSnapshot(s: PermitsSnapshot) {
   if (typeof window === "undefined") return;
-  try { localStorage.setItem(KEYS.permits, JSON.stringify(s)); } catch {}
+  try {
+    localStorage.setItem(KEYS.permits, JSON.stringify(s));
+    void pushSnapshot("permits", s);
+  } catch {}
 }
 
 export function loadStore(): StoreSchema {
@@ -104,4 +115,46 @@ export function staleness(iso: string): { hours: number; label: string; is_stale
   else if (hours < 24) label = `${Math.floor(hours)}h ago`;
   else label = `${Math.floor(hours / 24)}d ago`;
   return { hours, label, is_stale };
+}
+
+export async function syncStoreFromSupabase(): Promise<{ ok: boolean; message: string }> {
+  if (typeof window === "undefined") return { ok: false, message: "Browser only" };
+  try {
+    const rows = await fetchSnapshots();
+    if (rows === null) return { ok: false, message: "Cloud not configured or unreachable" };
+
+    let pulled = 0;
+    let pushed = 0;
+
+    for (const row of rows) {
+      const localKey =
+        row.module === "thp" ? KEYS.thp : row.module === "otdr" ? KEYS.otdr : KEYS.permits;
+      const local = safeParse<any>(localStorage.getItem(localKey));
+      const cloudTime = new Date(row.updated_at).getTime();
+      const localTime = local?.last_updated ? new Date(local.last_updated).getTime() : 0;
+
+      if (!local || cloudTime > localTime) {
+        localStorage.setItem(localKey, JSON.stringify(row.data));
+        pulled++;
+      } else if (local && localTime > cloudTime + 1000) {
+        await pushSnapshot(row.module, local);
+        pushed++;
+      }
+    }
+
+    const modules: Array<"thp" | "otdr" | "permits"> = ["thp", "otdr", "permits"];
+    for (const m of modules) {
+      if (rows.some((r) => r.module === m)) continue;
+      const key = m === "thp" ? KEYS.thp : m === "otdr" ? KEYS.otdr : KEYS.permits;
+      const local = safeParse<any>(localStorage.getItem(key));
+      if (local) {
+        await pushSnapshot(m, local);
+        pushed++;
+      }
+    }
+
+    return { ok: true, message: `Cloud sync: ${pulled} pulled, ${pushed} pushed` };
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
 }

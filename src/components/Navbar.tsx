@@ -16,6 +16,7 @@ export default function Navbar() {
           <Link href="/otdr-auditor" className="text-neutral-400 hover:text-neutral-100 transition">OTDR</Link>
           <Link href="/permit-sentinel" className="text-neutral-400 hover:text-neutral-100 transition">Permits</Link>
           <Link href="/command-center" className="text-neutral-400 hover:text-neutral-100 transition font-medium">Command Center</Link>
+          <Link href="/settings" className="text-neutral-400 hover:text-neutral-100 transition">Settings</Link>
         </div>
       </div>
     </nav>
