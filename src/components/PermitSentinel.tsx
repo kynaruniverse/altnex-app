@@ -10,6 +10,7 @@ import {
   SAMPLE_PERMITS_CSV, SAMPLE_BLOCKAGES_CSV,
 } from "@/lib/streetManager";
 import { loadSettings } from "@/lib/settings";
+import PageIntro from "./PageIntro";
 import { useEffect } from "react";
 import { savePermitsSnapshot } from "@/lib/store";
 
@@ -186,6 +187,7 @@ export default function PermitSentinel() {
   }
 
   function clearAll() {
+    if (!confirm("Clear all loaded permits and blockages? This won't affect anything already saved in the cloud.")) return;
     setPermits([]); setBlockages([]);
     setPermitsFile(""); setBlockagesFile("");
     setError("");
@@ -193,6 +195,13 @@ export default function PermitSentinel() {
 
   return (
     <div className="space-y-6">
+      <PageIntro
+        pageKey="permits"
+        icon="🚧"
+        title="Permit Sentinel"
+        what="Upload a Street Manager export to see Section 74 exposure, A55 blockage deadlines, and permit alerts."
+        action="Drop a permits CSV below, or tap Load Sample to see what a busy sprint looks like."
+      />
       {/* Header */}
       <div className="flex justify-between items-start">
         <div>

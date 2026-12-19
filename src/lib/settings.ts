@@ -63,3 +63,39 @@ export function getSupabaseConfig(): { url: string; anonKey: string; workspaceId
   if (!url || !anonKey) return null;
   return { url, anonKey, workspaceId };
 }
+
+export interface SetupLinkInputs {
+  workspaceId: string;
+  supabaseUrl: string;
+  supabaseAnonKey: string;
+  baseUrl?: string;
+}
+
+export function buildSetupLink(opts: SetupLinkInputs): string {
+  const base = opts.baseUrl ?? (typeof window !== "undefined" ? window.location.origin : "");
+  const params = new URLSearchParams();
+  if (opts.workspaceId.trim()) params.set("ws", opts.workspaceId.trim());
+  if (opts.supabaseUrl.trim()) params.set("url", opts.supabaseUrl.trim());
+  if (opts.supabaseAnonKey.trim()) params.set("key", opts.supabaseAnonKey.trim());
+  return `${base.replace(/\/$/, "")}/settings?${params.toString()}`;
+}
+
+export interface ParsedSetup {
+  workspaceId?: string;
+  supabaseUrl?: string;
+  supabaseAnonKey?: string;
+}
+
+export function parseSetupParams(search: string): ParsedSetup {
+  if (!search) return {};
+  const trimmed = search.startsWith("?") ? search.slice(1) : search;
+  const params = new URLSearchParams(trimmed);
+  const out: ParsedSetup = {};
+  const ws = params.get("ws");
+  const url = params.get("url");
+  const key = params.get("key");
+  if (ws) out.workspaceId = ws;
+  if (url) out.supabaseUrl = url;
+  if (key) out.supabaseAnonKey = key;
+  return out;
+}

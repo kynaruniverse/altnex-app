@@ -80,3 +80,23 @@ export function isRFS(f: PremiseFeature): boolean {
   const s = (f.status || "").toLowerCase();
   return s.includes("ready") || s.includes("rfs");
 }
+
+export function samplePremises(): PremiseFeature[] {
+  return [
+    {
+      premise_id: "P1", postcode: "CB1 2JD", street_name: "High Street",
+      polygon_id: "B2", status: "Ready For Service", completion_date: "2026-12-16",
+      geometry: { type: "Point", coordinates: [545200, 258300] },
+    },
+    {
+      premise_id: "P2", postcode: "CB1 2JD", street_name: "High Street",
+      polygon_id: "B2", status: "Ready For Service", completion_date: "2026-12-16",
+      geometry: { type: "Point", coordinates: [545201, 258301] },
+    },
+    {
+      premise_id: "P3", postcode: "CB1 2JE", street_name: "Mill Road",
+      polygon_id: "B2", status: "Ready For Service", completion_date: "2026-12-17",
+      geometry: { type: "Point", coordinates: [545205, 258305] },
+    },
+  ];
+}

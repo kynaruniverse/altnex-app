@@ -45,6 +45,7 @@ export interface ThpSnapshot {
   streets: Array<{ name: string; polygon: string; count: number }>;
   polygons: Array<{ name: string; count: number }>;
   total_spend_gbp?: number;
+  premises?: Array<{ id: string; lat: number; lon: number; street: string; polygon: string }>;
   last_updated: string;
 }
 

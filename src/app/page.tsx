@@ -1,15 +1,16 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Navbar from "@/components/Navbar";
 import MetricsRow from "@/components/MetricsRow";
 import QgisUploader from "@/components/QgisUploader";
 import EmailPreview from "@/components/EmailPreview";
+import PageIntro from "@/components/PageIntro";
 import { PremiseFeature, SprintMetrics } from "@/types";
 import { isRFS } from "@/lib/geojsonParser";
 import { generateClientEmail } from "@/lib/emailGenerator";
 import { parseDateOnly, todayDateOnly, calendarDaysBetween } from "@/lib/workingDays";
-import { useEffect } from "react";
 import { saveThpSnapshot, loadStore } from "@/lib/store";
+import { osGridToLatLon } from "@/lib/osGrid";
 
 function addDays(iso: string, days: number): string {
   const d = parseDateOnly(iso);
@@ -40,10 +41,7 @@ export default function Home() {
     const completed = manualCompleted !== "" ? Number(manualCompleted) : autoCompleted;
     const start = parseDateOnly(sprintStart);
     const now = todayDateOnly();
-    const elapsed = Math.max(
-      0,
-      Math.min(sprintDays, calendarDaysBetween(start, now) + 1)
-    );
+    const elapsed = Math.max(0, Math.min(sprintDays, calendarDaysBetween(start, now) + 1));
     const remaining = Math.max(0, sprintDays - elapsed);
     const pct = targetTHP > 0 ? (completed / targetTHP) * 100 : 0;
     const paceReq = remaining > 0 ? Math.max(0, (targetTHP - completed) / remaining) : 0;
@@ -89,33 +87,43 @@ export default function Home() {
     return generateClientEmail(metrics, label, streets, polygons);
   }, [features, manualStreets, excludedStreets, metrics, sprintStart, sprintDays]);
 
-const thpSnapshotData = useMemo(() => {
-  if (features.length === 0 && manualCompleted === "") return null;
-  const rfs = features.filter(isRFS);
-  const streetMap = new Map<string, { polygon: string; count: number }>();
-  rfs.forEach((f) => {
-    const s = f.street_name || "Unknown Street";
-    const existing = streetMap.get(s);
-    if (existing) existing.count++;
-    else streetMap.set(s, { polygon: f.polygon_id || "Unassigned", count: 1 });
-  });
-  manualStreets.forEach((ms) => {
-    if (excludedStreets.includes(ms.name)) return;
-    const existing = streetMap.get(ms.name);
-    if (existing) existing.count += ms.count;
-    else streetMap.set(ms.name, { polygon: "Manual", count: ms.count });
-  });
-  const streets = Array.from(streetMap.entries())
-    .filter(([name]) => !excludedStreets.includes(name))
-    .map(([name, v]) => ({ name, polygon: v.polygon, count: v.count }));
-  const polyMap = new Map<string, number>();
-  rfs.forEach((f) => {
-    const p = f.polygon_id || "Unassigned";
-    polyMap.set(p, (polyMap.get(p) || 0) + 1);
-  });
-  const polygons = Array.from(polyMap.entries()).map(([name, count]) => ({ name, count }));
-  return { streets, polygons };
-}, [features, manualCompleted, manualStreets, excludedStreets]);
+  const thpSnapshotData = useMemo(() => {
+    if (features.length === 0 && manualCompleted === "") return null;
+    const rfs = features.filter(isRFS);
+    const streetMap = new Map<string, { polygon: string; count: number }>();
+    rfs.forEach((f) => {
+      const s = f.street_name || "Unknown Street";
+      const existing = streetMap.get(s);
+      if (existing) existing.count++;
+      else streetMap.set(s, { polygon: f.polygon_id || "Unassigned", count: 1 });
+    });
+    manualStreets.forEach((ms) => {
+      if (excludedStreets.includes(ms.name)) return;
+      const existing = streetMap.get(ms.name);
+      if (existing) existing.count += ms.count;
+      else streetMap.set(ms.name, { polygon: "Manual", count: ms.count });
+    });
+    const streets = Array.from(streetMap.entries())
+      .filter(([name]) => !excludedStreets.includes(name))
+      .map(([name, v]) => ({ name, polygon: v.polygon, count: v.count }));
+    const polyMap = new Map<string, number>();
+    rfs.forEach((f) => {
+      const p = f.polygon_id || "Unassigned";
+      polyMap.set(p, (polyMap.get(p) || 0) + 1);
+    });
+    const polygons = Array.from(polyMap.entries()).map(([name, count]) => ({ name, count }));
+    const premises = rfs
+      .filter((f) => f.geometry?.type === "Point" && Array.isArray(f.geometry.coordinates) && f.geometry.coordinates.length >= 2)
+      .map((f) => {
+        const [e, n] = f.geometry!.coordinates;
+        if (!Number.isFinite(e) || !Number.isFinite(n)) return null;
+        const [lat, lon] = osGridToLatLon(e, n);
+        return { id: f.premise_id || "", lat, lon, street: f.street_name || "", polygon: f.polygon_id || "" };
+      })
+      .filter((p): p is NonNullable<typeof p> => p !== null)
+      .slice(0, 5000);
+    return { streets, polygons, premises };
+  }, [features, manualCompleted, manualStreets, excludedStreets]);
 
   useEffect(() => {
     if (!thpSnapshotData) return;
@@ -133,6 +141,7 @@ const thpSnapshotData = useMemo(() => {
       sprint_start: sprintStart,
       streets: thpSnapshotData.streets,
       polygons: thpSnapshotData.polygons,
+      premises: thpSnapshotData.premises,
       total_spend_gbp: existing?.total_spend_gbp,
       last_updated: new Date().toISOString(),
     });
@@ -151,10 +160,19 @@ const thpSnapshotData = useMemo(() => {
     setNewStreetCount("");
   }
 
+  const hasEmailContent = metrics.completed_thp > 0 || manualStreets.length > 0;
+
   return (
     <div className="min-h-screen">
       <Navbar />
       <main className="max-w-7xl mx-auto px-4 py-6 space-y-6">
+        <PageIntro
+          pageKey="thp"
+          icon="📊"
+          title="THP Progress"
+          what="Upload your completed QGIS layer to see progress against your 700 target and a draft of the client update email."
+          action="Drop a .geojson / .csv in the box below, or tap Try with example."
+        />
         <MetricsRow metrics={metrics} />
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -165,134 +183,143 @@ const thpSnapshotData = useMemo(() => {
             onClear={() => { setFeatures([]); setFileName(""); }}
           />
 
-          <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 space-y-4">
-            <h2 className="text-lg font-semibold">Manual Overrides</h2>
+          <details className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
+            <summary className="text-lg font-semibold cursor-pointer">
+              Manual Overrides{" "}
+              <span className="text-xs text-neutral-500 font-normal">
+                — target {targetTHP} THP · {sprintDays}d from {sprintStart}
+              </span>
+            </summary>
+            <div className="space-y-4 mt-4">
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="text-xs text-neutral-400 block mb-1">Target THP</label>
+                  <input
+                    type="number"
+                    value={targetTHP}
+                    onChange={(e) => setTargetTHP(Number(e.target.value) || 0)}
+                    className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-neutral-400 block mb-1">Sprint Start</label>
+                  <input
+                    type="date"
+                    value={sprintStart}
+                    onChange={(e) => setSprintStart(e.target.value)}
+                    className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-neutral-400 block mb-1">Sprint Days</label>
+                  <input
+                    type="number"
+                    value={sprintDays}
+                    onChange={(e) => setSprintDays(Number(e.target.value) || 1)}
+                    className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+                  />
+                </div>
+              </div>
 
-            <div className="grid grid-cols-3 gap-3">
               <div>
-                <label className="text-xs text-neutral-400 block mb-1">Target THP</label>
+                <label className="text-xs text-neutral-400 block mb-1">
+                  Manual Completed THP Override <span className="text-neutral-500">(blank = use uploaded data: {autoCompleted})</span>
+                </label>
                 <input
                   type="number"
-                  value={targetTHP}
-                  onChange={(e) => setTargetTHP(Number(e.target.value) || 0)}
+                  value={manualCompleted}
+                  onChange={(e) => setManualCompleted(e.target.value === "" ? "" : Number(e.target.value))}
+                  placeholder={String(autoCompleted)}
                   className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
                 />
               </div>
-              <div>
-                <label className="text-xs text-neutral-400 block mb-1">Sprint Start</label>
-                <input
-                  type="date"
-                  value={sprintStart}
-                  onChange={(e) => setSprintStart(e.target.value)}
-                  className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-xs text-neutral-400 block mb-1">Sprint Days</label>
-                <input
-                  type="number"
-                  value={sprintDays}
-                  onChange={(e) => setSprintDays(Number(e.target.value) || 1)}
-                  className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
-                />
-              </div>
-            </div>
 
-            <div>
-              <label className="text-xs text-neutral-400 block mb-1">
-                Manual Completed THP Override <span className="text-neutral-500">(blank = use uploaded data: {autoCompleted})</span>
-              </label>
-              <input
-                type="number"
-                value={manualCompleted}
-                onChange={(e) => setManualCompleted(e.target.value === "" ? "" : Number(e.target.value))}
-                placeholder={String(autoCompleted)}
-                className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs text-neutral-400 block mb-1">Add Manual Street</label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={newStreetName}
-                  onChange={(e) => setNewStreetName(e.target.value)}
-                  placeholder="Street name"
-                  className="flex-1 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
-                />
-                <input
-                  type="number"
-                  value={newStreetCount}
-                  onChange={(e) => setNewStreetCount(e.target.value === "" ? "" : Number(e.target.value))}
-                  placeholder="Count"
-                  className="w-20 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
-                />
-                <button
-                  onClick={addManualStreet}
-                  className="bg-blue-600 hover:bg-blue-500 px-3 py-1.5 rounded text-sm"
-                >
-                  Add
-                </button>
+              <div>
+                <label className="text-xs text-neutral-400 block mb-1">Add Manual Street</label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newStreetName}
+                    onChange={(e) => setNewStreetName(e.target.value)}
+                    placeholder="Street name"
+                    className="flex-1 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+                  />
+                  <input
+                    type="number"
+                    value={newStreetCount}
+                    onChange={(e) => setNewStreetCount(e.target.value === "" ? "" : Number(e.target.value))}
+                    placeholder="Count"
+                    className="w-20 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+                  />
+                  <button
+                    onClick={addManualStreet}
+                    className="bg-blue-600 hover:bg-blue-500 px-3 py-1.5 rounded text-sm"
+                  >
+                    Add
+                  </button>
+                </div>
+                {manualStreets.length > 0 && (
+                  <ul className="mt-2 space-y-1">
+                    {manualStreets.map((ms, i) => (
+                      <li key={i} className="flex justify-between items-center text-sm bg-neutral-800 px-2 py-1 rounded">
+                        <span>{ms.name} — {ms.count}</span>
+                        <button
+                          onClick={() => setManualStreets(manualStreets.filter((_, j) => j !== i))}
+                          className="text-red-400 hover:text-red-300 text-xs"
+                        >
+                          Remove
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
-              {manualStreets.length > 0 && (
-                <ul className="mt-2 space-y-1">
-                  {manualStreets.map((ms, i) => (
-                    <li
-                      key={i}
-                      className="flex justify-between items-center text-sm bg-neutral-800 px-2 py-1 rounded"
-                    >
-                      <span>{ms.name} — {ms.count}</span>
-                      <button
-                        onClick={() => setManualStreets(manualStreets.filter((_, j) => j !== i))}
-                        className="text-red-400 hover:text-red-300 text-xs"
-                      >
-                        Remove
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+
+              {features.length > 0 && (
+                <details className="text-xs">
+                  <summary className="cursor-pointer text-neutral-400 hover:text-neutral-200">
+                    Exclude streets from email ({excludedStreets.length} excluded)
+                  </summary>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {Array.from(new Set(features.filter(isRFS).map((f) => f.street_name))).map((s) => {
+                      const active = excludedStreets.includes(s);
+                      return (
+                        <button
+                          key={s}
+                          onClick={() =>
+                            setExcludedStreets(active
+                              ? excludedStreets.filter((x) => x !== s)
+                              : [...excludedStreets, s])
+                          }
+                          className={`px-2 py-0.5 rounded border text-xs ${
+                            active
+                              ? "bg-red-950/40 border-red-900 text-red-300"
+                              : "bg-neutral-800 border-neutral-700 text-neutral-300"
+                          }`}
+                        >
+                          {s || "Unknown"}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </details>
               )}
             </div>
-
-            {features.length > 0 && (
-              <details className="text-xs">
-                <summary className="cursor-pointer text-neutral-400 hover:text-neutral-200">
-                  Exclude streets from email ({excludedStreets.length} excluded)
-                </summary>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {Array.from(new Set(features.filter(isRFS).map((f) => f.street_name))).map((s) => {
-                    const active = excludedStreets.includes(s);
-                    return (
-                      <button
-                        key={s}
-                        onClick={() =>
-                          setExcludedStreets(active
-                            ? excludedStreets.filter((x) => x !== s)
-                            : [...excludedStreets, s])
-                        }
-                        className={`px-2 py-0.5 rounded border text-xs ${
-                          active
-                            ? "bg-red-950/40 border-red-900 text-red-300"
-                            : "bg-neutral-800 border-neutral-700 text-neutral-300"
-                        }`}
-                      >
-                        {s || "Unknown"}
-                      </button>
-                    );
-                  })}
-                </div>
-              </details>
-            )}
-          </div>
+          </details>
         </div>
 
-        <EmailPreview
-          subject={email.subject}
-          body={email.body}
-          copied={copied}
-          onCopy={copyEmail}
-        />
+        {hasEmailContent ? (
+          <EmailPreview
+            subject={email.subject}
+            body={email.body}
+            copied={copied}
+            onCopy={copyEmail}
+          />
+        ) : (
+          <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-6 text-center text-sm text-neutral-400">
+            Upload a QGIS file above (or tap <span className="text-neutral-200 font-medium">Try with example</span>) to see the client email draft here.
+          </div>
+        )}
       </main>
     </div>
   );

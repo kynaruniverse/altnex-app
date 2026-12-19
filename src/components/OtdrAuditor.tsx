@@ -1,6 +1,7 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import exifr from "exifr";
+import PageIntro from "./PageIntro";
 import { OtdrParseResult, PhotoAuditResult, PhotoChecklist } from "@/types";
 import {
   PHOTO_CHECKLIST_LABELS,
@@ -15,8 +16,31 @@ import {
   SAMPLE_PHOTO_LAT,
   SAMPLE_PHOTO_LON,
 } from "@/lib/sampleEvidence";
-import { useEffect } from "react";
-import { saveOtdrSnapshot } from "@/lib/store";
+import { saveOtdrSnapshot, loadStore } from "@/lib/store";
+
+const LOCATION_MODE_KEY = "altnex.otdr.locationMode.v1";
+
+interface PremiseForMatch {
+  id: string;
+  lat: number;
+  lon: number;
+  street: string;
+  polygon: string;
+}
+
+function findNearestPremise(
+  premises: PremiseForMatch[],
+  lat: number,
+  lon: number
+): { premise: PremiseForMatch; distance_m: number } | null {
+  if (premises.length === 0) return null;
+  let best: { premise: PremiseForMatch; distance_m: number } | null = null;
+  for (const p of premises) {
+    const d = haversine(lat, lon, p.lat, p.lon);
+    if (!best || d < best.distance_m) best = { premise: p, distance_m: d };
+  }
+  return best;
+}
 
 export default function OtdrAuditor() {
   const [sorResult, setSorResult] = useState<OtdrParseResult | null>(null);
@@ -27,15 +51,32 @@ export default function OtdrAuditor() {
   const [photoLoading, setPhotoLoading] = useState(false);
   const [photoError, setPhotoError] = useState("");
 
-  const [coordMode, setCoordMode] = useState<"wgs84" | "os_grid">("os_grid");
+  const [coordMode, setCoordMode] = useState<"wgs84" | "os_grid">("wgs84");
   const [expectedEast, setExpectedEast] = useState("");
   const [expectedNorth, setExpectedNorth] = useState("");
   const [expectedLat, setExpectedLat] = useState("");
   const [expectedLon, setExpectedLon] = useState("");
   const [tolerance, setTolerance] = useState(50);
+  const [locationMode, setLocationMode] = useState<"auto" | "manual">("auto");
+  const [thpPremiseCount, setThpPremiseCount] = useState(0);
 
   const sorInputRef = useRef<HTMLInputElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(LOCATION_MODE_KEY);
+      if (saved === "manual" || saved === "auto") setLocationMode(saved);
+    } catch {}
+    try {
+      setThpPremiseCount(loadStore().thp?.premises?.length ?? 0);
+    } catch {}
+  }, []);
+
+  function setMode(mode: "auto" | "manual") {
+    setLocationMode(mode);
+    try { localStorage.setItem(LOCATION_MODE_KEY, mode); } catch {}
+  }
 
   async function handleSorUpload(file: File) {
     setSorLoading(true);
@@ -69,6 +110,200 @@ export default function OtdrAuditor() {
     const la = Number(expectedLat), lo = Number(expectedLon);
     if (!Number.isFinite(la) || !Number.isFinite(lo)) return null;
     return [la, lo];
+  }
+
+  async function handlePhotoUpload(files: FileList | File[], overrideTarget?: [number, number]) {
+    setPhotoLoading(true);
+    setPhotoError("");
+    try {
+      const thpSnapshot = loadStore().thp;
+      const autoPremises = (thpSnapshot?.premises ?? []) as PremiseForMatch[];
+      setThpPremiseCount(autoPremises.length);
+      const useAuto = locationMode === "auto" && autoPremises.length > 0 && !overrideTarget;
+
+      let manualTarget: [number, number] | null = null;
+      if (!useAuto) {
+        manualTarget = overrideTarget ?? getExpectedLatLon();
+        if (!manualTarget) {
+          throw new Error(
+            locationMode === "auto"
+              ? "Auto-match needs a QGIS layer — upload one on the THP page, or switch to Manual mode below."
+              : "Enter both latitude and longitude (or eastings and northings) before uploading photos"
+          );
+        }
+      }
+
+      const additions: typeof photoResults = [];
+
+      for (const file of Array.from(files)) {
+        try {
+          const gps = await exifr.gps(file);
+          const meta = await exifr.parse(file, ["DateTimeOriginal", "Make", "Model"]);
+          if (!gps || !Number.isFinite(gps.latitude) || !Number.isFinite(gps.longitude)) {
+            const result: PhotoAuditResult = {
+              has_gps: false,
+              gps_pass: false,
+              gps_reason: "No valid GPS data in EXIF (photo has no location tags or invalid GPS values)",
+              checklist: { ...EMPTY_PHOTO_CHECKLIST },
+              verdict: "FAIL",
+              reason: "No valid GPS data in EXIF (photo has no location tags or invalid GPS values)",
+            };
+            additions.push({ file_name: file.name, result });
+            continue;
+          }
+
+          if (useAuto) {
+            const nearest = findNearestPremise(autoPremises, gps.latitude, gps.longitude);
+            if (!nearest) {
+              const reason = "No planned premises in the QGIS layer";
+              const result: PhotoAuditResult = {
+                has_gps: true,
+                photo_gps: { latitude: gps.latitude, longitude: gps.longitude },
+                gps_pass: false,
+                gps_reason: reason,
+                checklist: { ...EMPTY_PHOTO_CHECKLIST },
+                verdict: "FAIL",
+                reason,
+              };
+              additions.push({ file_name: file.name, result });
+              continue;
+            }
+            if (nearest.distance_m > tolerance) {
+              const reason = `Nearest planned premise ${nearest.premise.id || nearest.premise.street} is ${nearest.distance_m.toFixed(0)}m away — exceeds ${tolerance}m tolerance`;
+              const result: PhotoAuditResult = {
+                has_gps: true,
+                photo_gps: { latitude: gps.latitude, longitude: gps.longitude },
+                expected_gps: { latitude: nearest.premise.lat, longitude: nearest.premise.lon },
+                distance_m: Math.round(nearest.distance_m * 10) / 10,
+                tolerance_m: tolerance,
+                gps_pass: false,
+                gps_reason: reason,
+                checklist: { ...EMPTY_PHOTO_CHECKLIST },
+                verdict: "FAIL",
+                reason,
+              };
+              additions.push({ file_name: file.name, result });
+              continue;
+            }
+            const result: PhotoAuditResult = {
+              has_gps: true,
+              photo_gps: { latitude: gps.latitude, longitude: gps.longitude },
+              expected_gps: { latitude: nearest.premise.lat, longitude: nearest.premise.lon },
+              distance_m: Math.round(nearest.distance_m * 10) / 10,
+              tolerance_m: tolerance,
+              timestamp: meta?.DateTimeOriginal ?? undefined,
+              camera: `${meta?.Make ?? ""} ${meta?.Model ?? ""}`.trim() || undefined,
+              gps_pass: true,
+              gps_reason: null,
+              checklist: { ...EMPTY_PHOTO_CHECKLIST },
+              matched_premise: {
+                id: nearest.premise.id,
+                street: nearest.premise.street,
+                polygon: nearest.premise.polygon,
+              },
+              verdict: "FAIL",
+              reason: null,
+            };
+            result.verdict = computePhotoVerdict(result);
+            result.reason = computePhotoReason(result);
+            additions.push({ file_name: file.name, result });
+          } else {
+            const [expLat, expLon] = manualTarget!;
+            const distance = haversine(gps.latitude, gps.longitude, expLat, expLon);
+            const gpsPass = distance <= tolerance;
+            const gpsReason = gpsPass
+              ? null
+              : `Photo GPS ${distance.toFixed(1)}m from expected (tolerance ${tolerance}m)`;
+            const result: PhotoAuditResult = {
+              has_gps: true,
+              photo_gps: { latitude: gps.latitude, longitude: gps.longitude },
+              expected_gps: { latitude: expLat, longitude: expLon },
+              distance_m: Math.round(distance * 10) / 10,
+              tolerance_m: tolerance,
+              timestamp: meta?.DateTimeOriginal ?? undefined,
+              camera: `${meta?.Make ?? ""} ${meta?.Model ?? ""}`.trim() || undefined,
+              gps_pass: gpsPass,
+              gps_reason: gpsReason,
+              checklist: { ...EMPTY_PHOTO_CHECKLIST },
+              verdict: "FAIL",
+              reason: null,
+            };
+            result.verdict = computePhotoVerdict(result);
+            result.reason = computePhotoReason(result);
+            additions.push({ file_name: file.name, result });
+          }
+        } catch (e) {
+          const reason = (e as Error).message;
+          const result: PhotoAuditResult = {
+            has_gps: false,
+            gps_pass: false,
+            gps_reason: reason,
+            checklist: { ...EMPTY_PHOTO_CHECKLIST },
+            verdict: "FAIL",
+            reason,
+          };
+          additions.push({ file_name: file.name, result });
+        }
+      }
+      setPhotoResults((prev) => [...prev, ...additions]);
+    } catch (e) {
+      setPhotoError((e as Error).message);
+    } finally {
+      setPhotoLoading(false);
+    }
+  }
+
+  function togglePhotoCheck(fileIdx: number, key: keyof PhotoChecklist) {
+    setPhotoResults((prev) =>
+      prev.map((p, i) => {
+        if (i !== fileIdx) return p;
+        const nextChecklist = { ...p.result.checklist, [key]: !p.result.checklist[key] };
+        const nextResult: PhotoAuditResult = { ...p.result, checklist: nextChecklist };
+        nextResult.verdict = computePhotoVerdict(nextResult);
+        nextResult.reason = computePhotoReason(nextResult);
+        return { ...p, result: nextResult };
+      })
+    );
+  }
+
+  async function handleSampleSor() {
+    setSorLoading(true);
+    setSorError("");
+    try {
+      const res = await fetch("/api/parse-otdr", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          file_name: "SAMPLE_MIXED_PASS_FAIL.sor",
+          file_base64: createSampleSorBase64(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Parse failed");
+      setSorResult(data);
+    } catch (e) {
+      setSorError((e as Error).message);
+    } finally {
+      setSorLoading(false);
+    }
+  }
+
+  async function handleSamplePhoto() {
+    const thpPremises = (loadStore().thp?.premises ?? []) as PremiseForMatch[];
+    const canAuto = locationMode === "auto" && thpPremises.length > 0;
+    if (canAuto) {
+      const file = await createSampleGeotaggedPhoto(SAMPLE_PHOTO_LAT, SAMPLE_PHOTO_LON);
+      await handlePhotoUpload([file]);
+    } else {
+      const expectedLat = SAMPLE_PHOTO_LAT + 0.00005;
+      const expectedLon = SAMPLE_PHOTO_LON;
+      setCoordMode("wgs84");
+      setExpectedLat(expectedLat.toFixed(6));
+      setExpectedLon(expectedLon.toFixed(6));
+      setTolerance(100);
+      const file = await createSampleGeotaggedPhoto(SAMPLE_PHOTO_LAT, SAMPLE_PHOTO_LON);
+      await handlePhotoUpload([file], [expectedLat, expectedLon]);
+    }
   }
 
   useEffect(() => {
@@ -106,121 +341,6 @@ export default function OtdrAuditor() {
     });
   }, [sorResult, photoResults]);
 
-  async function handlePhotoUpload(files: FileList | File[], overrideTarget?: [number, number]) {
-    setPhotoLoading(true);
-    setPhotoError("");
-    try {
-      const target = overrideTarget ?? getExpectedLatLon();
-      if (!target) {
-        throw new Error("Enter both latitude and longitude (or eastings and northings) before uploading photos");
-      }
-      const [expLat, expLon] = target;
-      const additions: typeof photoResults = [];
-
-      for (const file of Array.from(files)) {
-        try {
-          const gps = await exifr.gps(file);
-          const meta = await exifr.parse(file, ["DateTimeOriginal", "Make", "Model"]);
-          if (!gps || !Number.isFinite(gps.latitude) || !Number.isFinite(gps.longitude)) {
-            const result: PhotoAuditResult = {
-              has_gps: false,
-              gps_pass: false,
-              gps_reason: "No valid GPS data in EXIF (photo has no location tags or invalid GPS values)",
-              checklist: { ...EMPTY_PHOTO_CHECKLIST },
-              verdict: "FAIL",
-              reason: "No valid GPS data in EXIF (photo has no location tags or invalid GPS values)",
-            };
-            additions.push({ file_name: file.name, result });
-            continue;
-          }
-          const distance = haversine(gps.latitude, gps.longitude, expLat, expLon);
-          const gpsPass = distance <= tolerance;
-          const gpsReason = gpsPass
-            ? null
-            : `Photo GPS ${distance.toFixed(1)}m from expected (tolerance ${tolerance}m)`;
-          const result: PhotoAuditResult = {
-            has_gps: true,
-            photo_gps: { latitude: gps.latitude, longitude: gps.longitude },
-            expected_gps: { latitude: expLat, longitude: expLon },
-            distance_m: Math.round(distance * 10) / 10,
-            tolerance_m: tolerance,
-            timestamp: meta?.DateTimeOriginal ?? undefined,
-            camera: `${meta?.Make ?? ""} ${meta?.Model ?? ""}`.trim() || undefined,
-            gps_pass: gpsPass,
-            gps_reason: gpsReason,
-            checklist: { ...EMPTY_PHOTO_CHECKLIST },
-            verdict: "FAIL",
-            reason: null,
-          };
-          result.verdict = computePhotoVerdict(result);
-          result.reason = computePhotoReason(result);
-          additions.push({ file_name: file.name, result });
-        } catch (e) {
-          const result: PhotoAuditResult = {
-            has_gps: false,
-            gps_pass: false,
-            gps_reason: (e as Error).message,
-            checklist: { ...EMPTY_PHOTO_CHECKLIST },
-            verdict: "FAIL",
-            reason: (e as Error).message,
-          };
-          additions.push({ file_name: file.name, result });
-        }
-      }
-      setPhotoResults((prev) => [...prev, ...additions]);
-  } catch (e) {
-    setPhotoError((e as Error).message);
-  } finally {
-    setPhotoLoading(false);
-  }
-}
-
-function togglePhotoCheck(fileIdx: number, key: keyof PhotoChecklist) {
-  setPhotoResults((prev) =>
-    prev.map((p, i) => {
-      if (i !== fileIdx) return p;
-      const nextChecklist = { ...p.result.checklist, [key]: !p.result.checklist[key] };
-      const nextResult: PhotoAuditResult = { ...p.result, checklist: nextChecklist };
-      nextResult.verdict = computePhotoVerdict(nextResult);
-      nextResult.reason = computePhotoReason(nextResult);
-      return { ...p, result: nextResult };
-    })
-  );
-}
-
-async function handleSampleSor() {
-  setSorLoading(true);
-  setSorError("");
-  try {
-    const res = await fetch("/api/parse-otdr", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        file_name: "SAMPLE_MIXED_PASS_FAIL.sor",
-        file_base64: createSampleSorBase64(),
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Parse failed");
-    setSorResult(data);
-  } catch (e) {
-    setSorError((e as Error).message);
-  } finally {
-    setSorLoading(false);
-  }
-}
-
-  async function handleSamplePhoto() {
-    const expectedLat = SAMPLE_PHOTO_LAT + 0.00005; // ~5.5m north of photo -> PASS with distance shown
-    const expectedLon = SAMPLE_PHOTO_LON;
-    setCoordMode("wgs84");
-    setExpectedLat(expectedLat.toFixed(6));
-    setExpectedLon(expectedLon.toFixed(6));
-    setTolerance(100);
-    const file = await createSampleGeotaggedPhoto(SAMPLE_PHOTO_LAT, SAMPLE_PHOTO_LON);
-    await handlePhotoUpload([file], [expectedLat, expectedLon]);
-  }
-
   const sorPassed = sorResult?.verdict.passed === true;
   const allPhotosPassed = photoResults.length > 0 && photoResults.every((p) => p.result.verdict === "PASS");
   const hasAnyEvidence = sorResult !== null || photoResults.length > 0;
@@ -231,6 +351,14 @@ async function handleSampleSor() {
 
   return (
     <div className="space-y-6">
+      <PageIntro
+        pageKey="otdr"
+        icon="🔍"
+        title="OTDR & Photo QA"
+        what="Audit .sor trace files and field photos before they go to Openreach or the client. AfP stays locked until everything passes."
+        action="Try Test Sample .sor, Test Sample Geotagged Photo, or upload your own files."
+      />
+
       <div className={`rounded-lg p-4 border-2 ${afpUnlocked ? "border-green-500 bg-green-950/30" : "border-amber-500 bg-amber-950/20"}`}>
         <div className="flex items-center justify-between">
           <div>
@@ -318,30 +446,62 @@ async function handleSampleSor() {
 
       <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 space-y-3">
         <h2 className="text-lg font-semibold">Evidence Photos</h2>
-        <p className="text-xs text-neutral-400">EXIF GPS is parsed in-browser and compared to the expected asset location.</p>
+        <p className="text-xs text-neutral-400">EXIF GPS is parsed in-browser and checked against the expected location.</p>
 
-        <div className="space-y-2">
-          <div className="flex gap-2 text-xs">
-            <button onClick={() => setCoordMode("os_grid")}
-                    className={`px-3 py-1 rounded ${coordMode === "os_grid" ? "bg-blue-600" : "bg-neutral-800"}`}>OS Grid</button>
-            <button onClick={() => setCoordMode("wgs84")}
-                    className={`px-3 py-1 rounded ${coordMode === "wgs84" ? "bg-blue-600" : "bg-neutral-800"}`}>WGS84</button>
+        <div className="space-y-3">
+          <div>
+            <div className="text-xs text-neutral-400 mb-1.5">Location check</div>
+            <div className="flex gap-2 text-xs flex-wrap">
+              <button onClick={() => setMode("auto")}
+                      className={`px-3 py-1 rounded ${locationMode === "auto" ? "bg-blue-600" : "bg-neutral-800"}`}>
+                Auto — match to my QGIS layer
+              </button>
+              <button onClick={() => setMode("manual")}
+                      className={`px-3 py-1 rounded ${locationMode === "manual" ? "bg-blue-600" : "bg-neutral-800"}`}>
+                Manual — enter coordinates
+              </button>
+            </div>
           </div>
 
-          {coordMode === "os_grid" ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input type="number" value={expectedEast} onChange={(e) => setExpectedEast(e.target.value)}
-                     placeholder="Eastings (545200)" className="w-full min-w-0 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm" />
-              <input type="number" value={expectedNorth} onChange={(e) => setExpectedNorth(e.target.value)}
-                     placeholder="Northings (258300)" className="w-full min-w-0 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm" />
+          {locationMode === "auto" && (
+            <div className="text-xs rounded p-2 border border-neutral-700 bg-neutral-800/50">
+              {thpPremiseCount > 0 ? (
+                <span className="text-neutral-300">
+                  Photos match to the nearest premise in your QGIS layer ({thpPremiseCount} premise{thpPremiseCount === 1 ? "" : "s"} loaded).
+                </span>
+              ) : (
+                <span className="text-amber-300">
+                  ⚠️ No QGIS layer loaded yet — upload one on the <a href="/" className="underline">THP page</a>, or switch to <button onClick={() => setMode("manual")} className="underline">Manual</button> mode.
+                </span>
+              )}
             </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input type="number" step="0.000001" value={expectedLat} onChange={(e) => setExpectedLat(e.target.value)}
-                     placeholder="Latitude (e.g. 51.794701)" className="w-full min-w-0 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm" />
-              <input type="number" step="0.000001" value={expectedLon} onChange={(e) => setExpectedLon(e.target.value)}
-                     placeholder="Longitude (e.g. -0.123456)" className="w-full min-w-0 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm" />
-            </div>
+          )}
+
+          {locationMode === "manual" && (
+            <>
+              <div className="flex gap-2 text-xs">
+                <button onClick={() => setCoordMode("os_grid")}
+                        className={`px-3 py-1 rounded ${coordMode === "os_grid" ? "bg-blue-600" : "bg-neutral-800"}`}>OS Grid</button>
+                <button onClick={() => setCoordMode("wgs84")}
+                        className={`px-3 py-1 rounded ${coordMode === "wgs84" ? "bg-blue-600" : "bg-neutral-800"}`}>WGS84</button>
+              </div>
+
+              {coordMode === "os_grid" ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input type="number" value={expectedEast} onChange={(e) => setExpectedEast(e.target.value)}
+                         placeholder="Eastings (545200)" className="w-full min-w-0 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm" />
+                  <input type="number" value={expectedNorth} onChange={(e) => setExpectedNorth(e.target.value)}
+                         placeholder="Northings (258300)" className="w-full min-w-0 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm" />
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input type="number" step="0.000001" value={expectedLat} onChange={(e) => setExpectedLat(e.target.value)}
+                         placeholder="Latitude (e.g. 51.794701)" className="w-full min-w-0 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm" />
+                  <input type="number" step="0.000001" value={expectedLon} onChange={(e) => setExpectedLon(e.target.value)}
+                         placeholder="Longitude (e.g. -0.123456)" className="w-full min-w-0 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm" />
+                </div>
+              )}
+            </>
           )}
 
           <div className="flex items-center gap-2 text-xs text-neutral-400">
@@ -375,7 +535,15 @@ async function handleSampleSor() {
                   <div className="font-medium truncate">{p.file_name}</div>
                   <div className={`font-bold ${p.result.verdict === "PASS" ? "text-green-400" : "text-red-400"}`}>{p.result.verdict}</div>
                 </div>
-                {p.result.has_gps && p.result.photo_gps && (
+                {p.result.matched_premise && (
+                  <div className="text-neutral-300 mt-1">
+                    Matched to {p.result.matched_premise.id || "premise"}
+                    {p.result.matched_premise.street && ` — ${p.result.matched_premise.street}`}
+                    {p.result.matched_premise.polygon && ` (${p.result.matched_premise.polygon})`}
+                    {p.result.distance_m !== undefined && ` · ${p.result.distance_m}m away`}
+                  </div>
+                )}
+                {!p.result.matched_premise && p.result.has_gps && p.result.photo_gps && (
                   <div className="text-neutral-400 mt-1">
                     GPS: {p.result.photo_gps.latitude.toFixed(6)}, {p.result.photo_gps.longitude.toFixed(6)}
                     {p.result.distance_m !== undefined && ` · ${p.result.distance_m}m from expected`}
@@ -392,7 +560,7 @@ async function handleSampleSor() {
                           checked={p.result.checklist[ck]}
                           onChange={() => togglePhotoCheck(i, ck)}
                           className="accent-blue-500"
-                />
+                        />
                         <span>{PHOTO_CHECKLIST_LABELS[ck]}</span>
                       </label>
                     ))}

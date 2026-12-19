@@ -1,8 +1,9 @@
 const TINY_JPEG_B64 =
   "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=";
 
-export const SAMPLE_PHOTO_LAT = 51.794701;
-export const SAMPLE_PHOTO_LON = -0.123456;
+// Matches OS Grid 545200, 258300 (P1 in samplePremises) — so the sample photo auto-matches if the THP sample is loaded
+export const SAMPLE_PHOTO_LAT = 52.2053;
+export const SAMPLE_PHOTO_LON = 0.1218;
 
 function buildExifApp1(lat: number, lon: number): Uint8Array {
   function toDMS(val: number): [number, number, number] {

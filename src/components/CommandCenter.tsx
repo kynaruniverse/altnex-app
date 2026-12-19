@@ -128,7 +128,7 @@ function saveSpend() {
           </button>
           <button onClick={handleExport} disabled={!hasAnyData}
                   className="bg-blue-600 hover:bg-blue-500 disabled:opacity-40 px-3 py-1.5 rounded text-sm">
-            📊 Export Power BI CSV
+            📊 Export spreadsheet (CSV)
           </button>
           {hasAnyData && (
             <button onClick={handleClearAll}
@@ -274,14 +274,14 @@ function saveSpend() {
       )}
 
       {/* Integration health */}
-      <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
-        <h2 className="font-semibold mb-3">🔌 Module Health</h2>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+      <details className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
+        <summary className="font-semibold cursor-pointer">🔌 Module Health</summary>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 mt-3">
           <HealthRow label="THP Progress" snapshot={store.thp} href="/" />
           <HealthRow label="OTDR Audit" snapshot={store.otdr} href="/otdr-auditor" />
           <HealthRow label="Permits" snapshot={store.permits} href="/permit-sentinel" />
         </div>
-      </div>
+      </details>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { parseFile } from "@/lib/geojsonParser";
+import { parseFile, samplePremises } from "@/lib/geojsonParser";
 import { PremiseFeature } from "@/types";
 
 interface Props {
@@ -60,6 +60,18 @@ export default function QgisUploader({ fileName, featureCount, onParsed, onClear
             Remove
           </button>
         </div>
+      )}
+
+      {!fileName && (
+        <>
+          <div className="text-xs text-neutral-500 text-center">or</div>
+          <button
+            onClick={() => onParsed("example.geojson", samplePremises())}
+            className="w-full bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 rounded py-2 text-sm"
+          >
+            Try with example (3 premises)
+          </button>
+        </>
       )}
 
       {error && (

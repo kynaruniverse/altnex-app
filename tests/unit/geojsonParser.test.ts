@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseGeoJSON, parseCSV, parseFile, isRFS } from "@/lib/geojsonParser";
+import { parseGeoJSON, parseCSV, parseFile, isRFS, samplePremises } from "@/lib/geojsonParser";
 import { PremiseFeature } from "@/types";
 
 describe("parseGeoJSON", () => {
@@ -83,4 +83,22 @@ describe("isRFS", () => {
   it("true for 'RFS'", () => expect(isRFS(mk("RFS"))).toBe(true));
   it("false for 'Design'", () => expect(isRFS(mk("Design"))).toBe(false));
   it("false for empty", () => expect(isRFS(mk(""))).toBe(false));
+});
+
+describe("samplePremises", () => {
+  it("returns 3 premises", () => {
+    expect(samplePremises()).toHaveLength(3);
+  });
+
+  it("all sample premises are RFS", () => {
+    expect(samplePremises().every(isRFS)).toBe(true);
+  });
+
+  it("all sample premises have Point geometry with OS Grid coords", () => {
+    const all = samplePremises();
+    expect(all.every((p) => p.geometry?.type === "Point")).toBe(true);
+    expect(all.every((p) => p.geometry?.coordinates.length === 2)).toBe(true);
+    expect(all.every((p) => p.geometry!.coordinates[0] > 500000)).toBe(true); // Easting sanity
+    expect(all.every((p) => p.geometry!.coordinates[1] > 200000)).toBe(true); // Northing sanity
+  });
 });

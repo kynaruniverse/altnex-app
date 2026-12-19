@@ -78,6 +78,7 @@ export interface PhotoAuditResult {
   gps_pass: boolean;
   gps_reason: string | null;
   checklist: PhotoChecklist;
+  matched_premise?: { id: string; street: string; polygon: string };
   verdict: "PASS" | "FAIL";
   reason: string | null;
 }
