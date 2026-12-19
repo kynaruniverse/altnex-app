@@ -50,11 +50,16 @@ export function clearSettings() {
   localStorage.removeItem(KEY);
 }
 
+export function getWorkspaceId(): string {
+  const id = (loadSettings().workspaceId || "main").trim();
+  return id || "main";
+}
+
 export function getSupabaseConfig(): { url: string; anonKey: string; workspaceId: string } | null {
   const s = loadSettings();
   const url = (s.supabaseUrl || process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim().replace(/\/$/, "");
   const anonKey = (s.supabaseAnonKey || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim();
-  const workspaceId = (s.workspaceId || "main").trim() || "main";
+  const workspaceId = getWorkspaceId();
   if (!url || !anonKey) return null;
   return { url, anonKey, workspaceId };
 }

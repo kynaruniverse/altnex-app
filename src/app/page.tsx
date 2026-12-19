@@ -9,7 +9,7 @@ import { isRFS } from "@/lib/geojsonParser";
 import { generateClientEmail } from "@/lib/emailGenerator";
 import { parseDateOnly, todayDateOnly, calendarDaysBetween } from "@/lib/workingDays";
 import { useEffect } from "react";
-import { saveThpSnapshot } from "@/lib/store";
+import { saveThpSnapshot, loadStore } from "@/lib/store";
 
 function addDays(iso: string, days: number): string {
   const d = parseDateOnly(iso);
@@ -119,6 +119,7 @@ const thpSnapshotData = useMemo(() => {
 
   useEffect(() => {
     if (!thpSnapshotData) return;
+    const existing = loadStore().thp;
     saveThpSnapshot({
       completed_thp: metrics.completed_thp,
       target_thp: metrics.target_thp,
@@ -132,6 +133,7 @@ const thpSnapshotData = useMemo(() => {
       sprint_start: sprintStart,
       streets: thpSnapshotData.streets,
       polygons: thpSnapshotData.polygons,
+      total_spend_gbp: existing?.total_spend_gbp,
       last_updated: new Date().toISOString(),
     });
   }, [thpSnapshotData, metrics, sprintStart]);

@@ -60,6 +60,13 @@ export interface OtdrParseResult {
   blocks_found: string[];
 }
 
+export interface PhotoChecklist {
+  depth_rod: boolean;
+  duct_sealed: boolean;
+  asset_labels: boolean;
+  surface_reinstatement: boolean;
+}
+
 export interface PhotoAuditResult {
   has_gps: boolean;
   photo_gps?: { latitude: number; longitude: number };
@@ -68,6 +75,9 @@ export interface PhotoAuditResult {
   tolerance_m?: number;
   timestamp?: string;
   camera?: string;
+  gps_pass: boolean;
+  gps_reason: string | null;
+  checklist: PhotoChecklist;
   verdict: "PASS" | "FAIL";
   reason: string | null;
 }

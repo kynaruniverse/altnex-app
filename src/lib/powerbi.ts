@@ -16,6 +16,17 @@ export function generateMetricsCSV(store: StoreSchema): string {
     add("THP", "PaceActual", store.thp.pace_actual.toFixed(2), "count_per_day");
     add("THP", "OnTrack", store.thp.on_track ? "TRUE" : "FALSE", "boolean");
     add("THP", "DaysRemaining", store.thp.days_remaining, "days");
+    if (store.thp.total_spend_gbp !== undefined) {
+      add("Financials", "TotalSpendGBP", store.thp.total_spend_gbp, "GBP");
+    }
+    if (store.thp.total_spend_gbp !== undefined && store.thp.completed_thp > 0) {
+      add(
+        "Financials",
+        "CPPP_GBP_per_premise",
+        (store.thp.total_spend_gbp / store.thp.completed_thp).toFixed(2),
+        "GBP_per_premise"
+      );
+    }
   }
 
   if (store.permits) {
@@ -39,6 +50,17 @@ export function generateMetricsCSV(store: StoreSchema): string {
       ? ((store.otdr.files_passed / store.otdr.files_audited) * 100).toFixed(2)
       : "0";
     add("OTDR", "PassRate", passRate, "percent");
+    if (store.otdr.total_length_m !== undefined) {
+      add("OTDR", "TotalLengthM", store.otdr.total_length_m.toFixed(2), "meters");
+    }
+    if (store.otdr.total_length_m !== undefined && store.thp && store.thp.days_elapsed > 0) {
+      add(
+        "OTDR",
+        "DailyMeterageM",
+        (store.otdr.total_length_m / store.thp.days_elapsed).toFixed(2),
+        "meters_per_day"
+      );
+    }
   }
 
   return ["Category,Metric,Value,Unit,Timestamp", ...rows].join("\n");

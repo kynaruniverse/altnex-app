@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { loadStore, clearAllSnapshots, staleness, StoreSchema, syncStoreFromSupabase } from "@/lib/store";
+import { loadStore, clearAllSnapshots, staleness, StoreSchema, syncStoreFromSupabase, saveThpSnapshot } from "@/lib/store";
 import { generateBriefing } from "@/lib/briefing";
 import { generateMetricsCSV, downloadCSV } from "@/lib/powerbi";
 import BriefingCard from "./BriefingCard";
@@ -11,6 +11,25 @@ export default function CommandCenter() {
   const [store, setStore] = useState<StoreSchema>({ thp: null, otdr: null, permits: null });
   const [refreshedAt, setRefreshedAt] = useState<Date>(() => new Date());
   const [mounted, setMounted] = useState(false);
+  const [spendInput, setSpendInput] = useState<string>("");
+
+  useEffect(() => {
+    if (store.thp?.total_spend_gbp !== undefined) {
+      setSpendInput(String(store.thp.total_spend_gbp));
+    }
+}, [store.thp?.total_spend_gbp]);
+
+function saveSpend() {
+  if (!store.thp) return;
+  const value = spendInput === "" ? undefined : Number(spendInput);
+  if (value !== undefined && (!Number.isFinite(value) || value < 0)) return;
+  saveThpSnapshot({
+    ...store.thp,
+    total_spend_gbp: value,
+    last_updated: new Date().toISOString(),
+  });
+  refresh();
+}
 
   function refresh() {
     setStore(loadStore());
@@ -153,6 +172,68 @@ export default function CommandCenter() {
 
           {/* Morning Brief */}
           <BriefingCard briefing={briefing} />
+
+          {/* Financials & Velocity */}
+          {store.thp && (
+            <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 space-y-3">
+              <h2 className="font-semibold">💷 Financials & Velocity</h2>
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <div>
+                  <div className="text-xs text-neutral-400 mb-1">Total Spend (£)</div>
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      value={spendInput}
+                      onChange={(e) => setSpendInput(e.target.value)}
+                      placeholder="e.g. 125000"
+                      className="flex-1 min-w-0 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+                    />
+                    <button
+                      onClick={saveSpend}
+                      className="bg-blue-600 hover:bg-blue-500 px-3 py-1.5 rounded text-sm whitespace-nowrap"
+                    >
+                      Save
+                    </button>
+                  </div>
+                </div>
+                <div className="bg-neutral-800 rounded p-2">
+                  <div className="text-xs text-neutral-500">CPPP</div>
+                  <div className="text-lg font-medium">
+                    {store.thp.total_spend_gbp !== undefined && store.thp.completed_thp > 0
+                      ? `£${(store.thp.total_spend_gbp / store.thp.completed_thp).toLocaleString("en-GB", { maximumFractionDigits: 2 })}`
+                      : "—"}
+                  </div>
+                  <div className="text-[10px] text-neutral-500 mt-0.5">cost per verified RFS premise</div>
+                </div>
+                <div className="bg-neutral-800 rounded p-2">
+                  <div className="text-xs text-neutral-500">Daily Meterage</div>
+                  <div className="text-lg font-medium">
+                    {store.otdr?.total_length_m !== undefined && store.thp.days_elapsed > 0
+                      ? `${(store.otdr.total_length_m / store.thp.days_elapsed).toFixed(1)} m/day`
+                      : "—"}
+                  </div>
+                  <div className="text-[10px] text-neutral-500 mt-0.5">
+                    {store.otdr?.total_length_m !== undefined
+                      ? `${store.otdr.total_length_m.toFixed(0)} m total / ${store.thp.days_elapsed} days`
+                      : "Upload .sor to enable"}
+                  </div>
+                </div>
+              </div>
+              <div className="text-xs text-neutral-400">
+                Gang defect rate:{" "}
+                <span className="font-medium text-neutral-200">
+                  {store.otdr && store.otdr.files_audited > 0
+                    ? `${((store.otdr.files_failed / store.otdr.files_audited) * 100).toFixed(1)}%`
+                    : "—"}
+                </span>
+                {store.otdr && store.otdr.files_audited > 0 && (
+                  <span className="text-neutral-500">
+                    {" "}({store.otdr.files_failed} of {store.otdr.files_audited} files)
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Copilot + alerts grid */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

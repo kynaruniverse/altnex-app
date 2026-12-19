@@ -1,7 +1,13 @@
 "use client";
 import { useRef, useState } from "react";
 import exifr from "exifr";
-import { OtdrParseResult, PhotoAuditResult } from "@/types";
+import { OtdrParseResult, PhotoAuditResult, PhotoChecklist } from "@/types";
+import {
+  PHOTO_CHECKLIST_LABELS,
+  EMPTY_PHOTO_CHECKLIST,
+  computePhotoVerdict,
+  computePhotoReason,
+} from "@/lib/photoChecklist";
 import { osGridToLatLon, haversine, arrayBufferToBase64 } from "@/lib/osGrid";
 import {
   createSampleGeotaggedPhoto,
@@ -95,6 +101,7 @@ export default function OtdrAuditor() {
       files_passed: filesPassed,
       files_failed: filesFailed,
       failures,
+      total_length_m: sorResult?.header.total_length_m ?? 0,
       last_updated: new Date().toISOString(),
     });
   }, [sorResult, photoResults]);
@@ -115,46 +122,71 @@ export default function OtdrAuditor() {
           const gps = await exifr.gps(file);
           const meta = await exifr.parse(file, ["DateTimeOriginal", "Make", "Model"]);
           if (!gps || !Number.isFinite(gps.latitude) || !Number.isFinite(gps.longitude)) {
-            additions.push({
-              file_name: file.name,
-              result: {
-                has_gps: false,
-                verdict: "FAIL",
-                reason: "No valid GPS data in EXIF (photo has no location tags or invalid GPS values)",
-              },
-            });
+            const result: PhotoAuditResult = {
+              has_gps: false,
+              gps_pass: false,
+              gps_reason: "No valid GPS data in EXIF (photo has no location tags or invalid GPS values)",
+              checklist: { ...EMPTY_PHOTO_CHECKLIST },
+              verdict: "FAIL",
+              reason: "No valid GPS data in EXIF (photo has no location tags or invalid GPS values)",
+            };
+            additions.push({ file_name: file.name, result });
             continue;
           }
           const distance = haversine(gps.latitude, gps.longitude, expLat, expLon);
-          const passed = distance <= tolerance;
-          additions.push({
-            file_name: file.name,
-            result: {
-              has_gps: true,
-              photo_gps: { latitude: gps.latitude, longitude: gps.longitude },
-              expected_gps: { latitude: expLat, longitude: expLon },
-              distance_m: Math.round(distance * 10) / 10,
-              tolerance_m: tolerance,
-              timestamp: meta?.DateTimeOriginal ?? undefined,
-              camera: `${meta?.Make ?? ""} ${meta?.Model ?? ""}`.trim() || undefined,
-              verdict: passed ? "PASS" : "FAIL",
-              reason: passed ? null : `Photo GPS ${distance.toFixed(1)}m from expected (tolerance ${tolerance}m)`,
-            },
-          });
+          const gpsPass = distance <= tolerance;
+          const gpsReason = gpsPass
+            ? null
+            : `Photo GPS ${distance.toFixed(1)}m from expected (tolerance ${tolerance}m)`;
+          const result: PhotoAuditResult = {
+            has_gps: true,
+            photo_gps: { latitude: gps.latitude, longitude: gps.longitude },
+            expected_gps: { latitude: expLat, longitude: expLon },
+            distance_m: Math.round(distance * 10) / 10,
+            tolerance_m: tolerance,
+            timestamp: meta?.DateTimeOriginal ?? undefined,
+            camera: `${meta?.Make ?? ""} ${meta?.Model ?? ""}`.trim() || undefined,
+            gps_pass: gpsPass,
+            gps_reason: gpsReason,
+            checklist: { ...EMPTY_PHOTO_CHECKLIST },
+            verdict: "FAIL",
+            reason: null,
+          };
+          result.verdict = computePhotoVerdict(result);
+          result.reason = computePhotoReason(result);
+          additions.push({ file_name: file.name, result });
         } catch (e) {
-          additions.push({
-            file_name: file.name,
-            result: { has_gps: false, verdict: "FAIL", reason: (e as Error).message },
-          });
+          const result: PhotoAuditResult = {
+            has_gps: false,
+            gps_pass: false,
+            gps_reason: (e as Error).message,
+            checklist: { ...EMPTY_PHOTO_CHECKLIST },
+            verdict: "FAIL",
+            reason: (e as Error).message,
+          };
+          additions.push({ file_name: file.name, result });
         }
       }
       setPhotoResults((prev) => [...prev, ...additions]);
-    } catch (e) {
-      setPhotoError((e as Error).message);
-    } finally {
-      setPhotoLoading(false);
-    }
+  } catch (e) {
+    setPhotoError((e as Error).message);
+  } finally {
+    setPhotoLoading(false);
   }
+}
+
+function togglePhotoCheck(fileIdx: number, key: keyof PhotoChecklist) {
+  setPhotoResults((prev) =>
+    prev.map((p, i) => {
+      if (i !== fileIdx) return p;
+      const nextChecklist = { ...p.result.checklist, [key]: !p.result.checklist[key] };
+      const nextResult: PhotoAuditResult = { ...p.result, checklist: nextChecklist };
+      nextResult.verdict = computePhotoVerdict(nextResult);
+      nextResult.reason = computePhotoReason(nextResult);
+      return { ...p, result: nextResult };
+    })
+  );
+}
 
 async function handleSampleSor() {
   setSorLoading(true);
@@ -347,6 +379,23 @@ async function handleSampleSor() {
                   <div className="text-neutral-400 mt-1">
                     GPS: {p.result.photo_gps.latitude.toFixed(6)}, {p.result.photo_gps.longitude.toFixed(6)}
                     {p.result.distance_m !== undefined && ` · ${p.result.distance_m}m from expected`}
+                    {p.result.gps_pass ? " ✓" : " ❌"}
+                  </div>
+                )}
+                {p.result.gps_pass && (
+                  <div className="mt-2 space-y-1">
+                    <div className="text-neutral-500 text-[10px] uppercase tracking-wide">A55b Evidence Checklist</div>
+                    {(Object.keys(PHOTO_CHECKLIST_LABELS) as Array<keyof PhotoChecklist>).map((ck) => (
+                      <label key={ck} className="flex items-center gap-2 text-neutral-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={p.result.checklist[ck]}
+                          onChange={() => togglePhotoCheck(i, ck)}
+                          className="accent-blue-500"
+                />
+                        <span>{PHOTO_CHECKLIST_LABELS[ck]}</span>
+                      </label>
+                    ))}
                   </div>
                 )}
                 {p.result.reason && <div className="text-red-400 mt-1">{p.result.reason}</div>}

@@ -1,12 +1,37 @@
 "use client";
 
 import { pushSnapshot, fetchSnapshots } from "./supabaseSync";
+import { getWorkspaceId } from "./settings";
 
-const KEYS = {
+const MIGRATION_FLAG = "altnex._migrated_v2";
+const LEGACY = {
   thp: "altnex.thp.v1",
   otdr: "altnex.otdr.v1",
   permits: "altnex.permits.v1",
 } as const;
+
+function key(module: "thp" | "otdr" | "permits"): string {
+  return `altnex.${getWorkspaceId()}.${module}.v1`;
+}
+
+function migrateLegacyOnce() {
+  if (typeof window === "undefined") return;
+  if (localStorage.getItem(MIGRATION_FLAG) === "1") return;
+  const ws = getWorkspaceId();
+  for (const m of ["thp", "otdr", "permits"] as const) {
+    const legacyValue = localStorage.getItem(LEGACY[m]);
+    const newKey = `altnex.${ws}.${m}.v1`;
+    if (legacyValue && !localStorage.getItem(newKey)) {
+      localStorage.setItem(newKey, legacyValue);
+    }
+    localStorage.removeItem(LEGACY[m]);
+  }
+  localStorage.setItem(MIGRATION_FLAG, "1");
+}
+
+if (typeof window !== "undefined") {
+  migrateLegacyOnce();
+}
 
 export interface ThpSnapshot {
   completed_thp: number;
@@ -21,6 +46,7 @@ export interface ThpSnapshot {
   sprint_start: string;
   streets: Array<{ name: string; polygon: string; count: number }>;
   polygons: Array<{ name: string; count: number }>;
+  total_spend_gbp?: number;
   last_updated: string;
 }
 
@@ -29,6 +55,7 @@ export interface OtdrSnapshot {
   files_passed: number;
   files_failed: number;
   failures: Array<{ file: string; event_number: number; reason: string }>;
+  total_length_m?: number;
   last_updated: string;
 }
 
@@ -71,7 +98,7 @@ function safeParse<T>(raw: string | null): T | null {
 export function saveThpSnapshot(s: ThpSnapshot) {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(KEYS.thp, JSON.stringify(s));
+    localStorage.setItem(key("thp"), JSON.stringify(s));
     void pushSnapshot("thp", s);
   } catch {}
 }
@@ -79,7 +106,7 @@ export function saveThpSnapshot(s: ThpSnapshot) {
 export function saveOtdrSnapshot(s: OtdrSnapshot) {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(KEYS.otdr, JSON.stringify(s));
+    localStorage.setItem(key("otdr"), JSON.stringify(s));
     void pushSnapshot("otdr", s);
   } catch {}
 }
@@ -87,7 +114,7 @@ export function saveOtdrSnapshot(s: OtdrSnapshot) {
 export function savePermitsSnapshot(s: PermitsSnapshot) {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(KEYS.permits, JSON.stringify(s));
+    localStorage.setItem(key("permits"), JSON.stringify(s));
     void pushSnapshot("permits", s);
   } catch {}
 }
@@ -95,15 +122,17 @@ export function savePermitsSnapshot(s: PermitsSnapshot) {
 export function loadStore(): StoreSchema {
   if (typeof window === "undefined") return { thp: null, otdr: null, permits: null };
   return {
-    thp: safeParse<ThpSnapshot>(localStorage.getItem(KEYS.thp)),
-    otdr: safeParse<OtdrSnapshot>(localStorage.getItem(KEYS.otdr)),
-    permits: safeParse<PermitsSnapshot>(localStorage.getItem(KEYS.permits)),
+    thp: safeParse<ThpSnapshot>(localStorage.getItem(key("thp"))),
+    otdr: safeParse<OtdrSnapshot>(localStorage.getItem(key("otdr"))),
+    permits: safeParse<PermitsSnapshot>(localStorage.getItem(key("permits"))),
   };
 }
 
 export function clearAllSnapshots() {
   if (typeof window === "undefined") return;
-  Object.values(KEYS).forEach((k) => localStorage.removeItem(k));
+  localStorage.removeItem(key("thp"));
+  localStorage.removeItem(key("otdr"));
+  localStorage.removeItem(key("permits"));
 }
 
 export function staleness(iso: string): { hours: number; label: string; is_stale: boolean } {
@@ -127,8 +156,7 @@ export async function syncStoreFromSupabase(): Promise<{ ok: boolean; message: s
     let pushed = 0;
 
     for (const row of rows) {
-      const localKey =
-        row.module === "thp" ? KEYS.thp : row.module === "otdr" ? KEYS.otdr : KEYS.permits;
+      const localKey = key(row.module);
       const local = safeParse<any>(localStorage.getItem(localKey));
       const cloudTime = new Date(row.updated_at).getTime();
       const localTime = local?.last_updated ? new Date(local.last_updated).getTime() : 0;
@@ -146,8 +174,7 @@ export async function syncStoreFromSupabase(): Promise<{ ok: boolean; message: s
     const modules: Array<"thp" | "otdr" | "permits"> = ["thp", "otdr", "permits"];
     for (const m of modules) {
       if (rows.some((r) => r.module === m)) continue;
-      const key = m === "thp" ? KEYS.thp : m === "otdr" ? KEYS.otdr : KEYS.permits;
-      const local = safeParse<any>(localStorage.getItem(key));
+      const local = safeParse<any>(localStorage.getItem(key(m)));
       if (local) {
         await pushSnapshot(m, local);
         pushed++;
