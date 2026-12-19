@@ -71,4 +71,12 @@ test.describe("ALTNEX smoke tests", () => {
     await expect(page.locator("text=SAMPLE_GPS_PHOTO.jpg")).toBeVisible();
     await expect(page.locator("text=5.6m from expected")).toBeVisible();
   });
+
+  test("morning-brief endpoint responds 501 when env vars are missing", async ({ request }) => {
+    const res = await request.get("/api/morning-brief");
+    expect(res.status()).toBe(501);
+    const body = await res.json();
+    expect(body.error).toContain("Missing environment variables");
+    expect(Array.isArray(body.missing)).toBe(true);
+  });
 });

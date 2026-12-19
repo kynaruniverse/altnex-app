@@ -249,8 +249,32 @@ export default function SettingsPanel() {
         {savedMsg && <span className="text-xs text-green-400">{savedMsg}</span>}
       </div>
 
+      <section className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 space-y-3">
+        <h2 className="font-semibold">📬 Morning Brief Auto-Delivery</h2>
+        <p className="text-xs text-neutral-400">
+          Automated delivery runs on the Vercel server (Vercel Cron), not in this browser — the cron doesn't see localStorage, so it reads from Supabase using server-side env vars. Configure it once in your Vercel project → <span className="text-neutral-200">Settings → Environment Variables</span>:
+        </p>
+        <ul className="text-xs text-neutral-300 space-y-1 font-mono bg-neutral-950 border border-neutral-800 rounded p-3 break-all">
+          <li>SUPABASE_URL = <span className="text-neutral-500">your Supabase project URL</span></li>
+          <li>SUPABASE_ANON_KEY = <span className="text-neutral-500">your anon key</span></li>
+          <li>WORKSPACE_ID = <span className="text-neutral-500">same as workspace ID above</span></li>
+          <li>WEBHOOK_URL = <span className="text-neutral-500">https://discord.com/api/webhooks/…</span></li>
+          <li>CRON_SECRET = <span className="text-neutral-500">any random string (recommended — secures the endpoint)</span></li>
+        </ul>
+        <p className="text-xs text-neutral-400">
+          After adding env vars, redeploy (push any commit, or use Vercel → Deployments → Redeploy). Then hit{" "}
+          <code className="bg-neutral-800 px-1 rounded">/api/morning-brief?dry=1</code> in a browser to preview
+          the payload without sending — and <code className="bg-neutral-800 px-1 rounded">/api/morning-brief</code>{" "}
+          to send now.
+        </p>
+        <p className="text-xs text-neutral-500">
+          The scheduled job fires daily at <span className="text-neutral-300">07:30 UTC</span>. Discord and Slack
+          webhooks auto-detect; anything else receives a generic JSON <code className="bg-neutral-800 px-1 rounded">&#123;"text": "…"&#125;</code> POST.
+        </p>
+      </section>
+
       <div className="text-xs text-neutral-500 bg-neutral-900/50 border border-neutral-800 rounded p-3">
-        Security: ALTNEX stores these keys only in this browser's localStorage. They are sent only to your own ALTNEX `/api/*` functions on Vercel over HTTPS, which call the third-party provider directly. Never commit keys to GitHub or put them in code files.
+        Security: ALTNEX stores keys only in this browser's localStorage. They are sent only to your own ALTNEX `/api/*` functions on Vercel over HTTPS, which call the third-party provider directly. Never commit keys to GitHub or put them in code files.
       </div>
     </div>
   );
