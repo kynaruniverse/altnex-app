@@ -179,6 +179,11 @@ export default function OtdrAuditor() {
                 gps_pass: false,
                 gps_reason: reason,
                 checklist: { ...EMPTY_PHOTO_CHECKLIST },
+                matched_premise: {
+                  id: nearest.premise.id,
+                  street: nearest.premise.street,
+                  polygon: nearest.premise.polygon,
+                },
                 verdict: "FAIL",
                 reason,
               };
@@ -292,7 +297,9 @@ export default function OtdrAuditor() {
     const thpPremises = (loadStore().thp?.premises ?? []) as PremiseForMatch[];
     const canAuto = locationMode === "auto" && thpPremises.length > 0;
     if (canAuto) {
-      const file = await createSampleGeotaggedPhoto(SAMPLE_PHOTO_LAT, SAMPLE_PHOTO_LON);
+      // Place the sample photo ~5.6m north of the first loaded premise so it auto-matches
+      const p1 = thpPremises[0];
+      const file = await createSampleGeotaggedPhoto(p1.lat + 0.00005, p1.lon);
       await handlePhotoUpload([file]);
     } else {
       const expectedLat = SAMPLE_PHOTO_LAT + 0.00005;
@@ -537,10 +544,12 @@ export default function OtdrAuditor() {
                 </div>
                 {p.result.matched_premise && (
                   <div className="text-neutral-300 mt-1">
-                    Matched to {p.result.matched_premise.id || "premise"}
+                    {p.result.gps_pass ? "Matched to " : "Nearest premise: "}
+                    {p.result.matched_premise.id || "premise"}
                     {p.result.matched_premise.street && ` — ${p.result.matched_premise.street}`}
                     {p.result.matched_premise.polygon && ` (${p.result.matched_premise.polygon})`}
                     {p.result.distance_m !== undefined && ` · ${p.result.distance_m}m away`}
+                    {p.result.gps_pass ? " ✓" : " ❌"}
                   </div>
                 )}
                 {!p.result.matched_premise && p.result.has_gps && p.result.photo_gps && (
