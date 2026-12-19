@@ -1,5 +1,3 @@
-"use client";
-
 import { pushSnapshot, fetchSnapshots } from "./supabaseSync";
 import { getWorkspaceId } from "./settings";
 

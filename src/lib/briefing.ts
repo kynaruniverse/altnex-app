@@ -1,4 +1,3 @@
-"use client";
 import { StoreSchema, staleness } from "./store";
 
 export interface BriefingOutput {
