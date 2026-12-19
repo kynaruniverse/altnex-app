@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   evaluatePermit, evaluateBlockage, generateAlerts,
-  parsePermitsCSV, SAMPLE_PERMITS_CSV,
+  parsePermitsCSV, normalizePermitFromApi,
+  SAMPLE_PERMITS_CSV,
 } from "@/lib/streetManager";
 import { Permit, A55Blockage } from "@/types";
 import { parseDateOnly } from "@/lib/workingDays";
@@ -200,5 +201,62 @@ describe("parsePermitsCSV", () => {
     expect(result[0].permit_reference).toBe("TSR-2026-001");
     expect(result[0].road_category).toBe(2);
     expect(result[0].eastings).toBe(545200);
+  });
+});
+
+describe("normalizePermitFromApi", () => {
+  it("maps a fully populated API payload", () => {
+    const raw = {
+      permit_reference: "TSR-2026-999",
+      usrn: "8401426",
+      highway_authority: "Cambridgeshire CC",
+      street_name: "High Street",
+      road_category: 2,
+      traffic_management_type: "Multi-Way Signals",
+      proposed_start_date: "2026-12-10T00:00:00Z",
+      proposed_end_date: "2026-12-18T00:00:00Z",
+      work_status: "In Progress",
+      a55_blockage_ref: "A55-CB1-8401",
+      eastings: 545200,
+      northings: 258300,
+    };
+    const p = normalizePermitFromApi(raw);
+    expect(p.permit_reference).toBe("TSR-2026-999");
+    expect(p.road_category).toBe(2);
+    expect(p.proposed_start_date).toBe("2026-12-10");
+    expect(p.proposed_end_date).toBe("2026-12-18");
+    expect(p.a55_blockage_ref).toBe("A55-CB1-8401");
+    expect(p.eastings).toBe(545200);
+    expect(p.northings).toBe(258300);
+  });
+
+  it("coerces unknown road_category to 3 (safe default)", () => {
+    const p = normalizePermitFromApi({ permit_reference: "X", road_category: 9 });
+    expect(p.road_category).toBe(3);
+    const q = normalizePermitFromApi({ permit_reference: "X", road_category: "garbage" });
+    expect(q.road_category).toBe(3);
+  });
+
+  it("trims whitespace and null-coalesces missing strings", () => {
+    const p = normalizePermitFromApi({ permit_reference: "  TSR-1  ", street_name: undefined });
+    expect(p.permit_reference).toBe("TSR-1");
+    expect(p.street_name).toBe("");
+    expect(p.usrn).toBe("");
+  });
+
+  it("drops invalid eastings/northings (0 or non-numeric)", () => {
+    const p = normalizePermitFromApi({ permit_reference: "X", eastings: 0, northings: "abc" });
+    expect(p.eastings).toBeUndefined();
+    expect(p.northings).toBeUndefined();
+  });
+
+  it("slices ISO datetime strings to date-only", () => {
+    const p = normalizePermitFromApi({
+      permit_reference: "X",
+      proposed_start_date: "2026-12-10T15:30:00Z",
+      proposed_end_date: "2026-12-18T00:00:00+00:00",
+    });
+    expect(p.proposed_start_date).toBe("2026-12-10");
+    expect(p.proposed_end_date).toBe("2026-12-18");
   });
 });

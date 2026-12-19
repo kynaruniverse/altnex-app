@@ -6,8 +6,10 @@ import {
 import {
   parsePermitsCSV, parseBlockagesCSV,
   evaluatePermit, evaluateBlockage, generateAlerts,
+  normalizePermitFromApi,
   SAMPLE_PERMITS_CSV, SAMPLE_BLOCKAGES_CSV,
 } from "@/lib/streetManager";
+import { loadSettings } from "@/lib/settings";
 import { useEffect } from "react";
 import { savePermitsSnapshot } from "@/lib/store";
 
@@ -18,6 +20,15 @@ export default function PermitSentinel() {
   const [blockagesFile, setBlockagesFile] = useState("");
   const [error, setError] = useState("");
   const [filterRisk, setFilterRisk] = useState<RiskLevel | "ALL">("ALL");
+  const [smLoading, setSmLoading] = useState(false);
+  const [smError, setSmError] = useState("");
+  const [smMessage, setSmMessage] = useState("");
+  const [hasSmKey, setHasSmKey] = useState(false);
+
+  useEffect(() => {
+    const s = loadSettings();
+    setHasSmKey(Boolean(s.streetManagerKey.trim()));
+  }, []);
   const permitRef = useRef<HTMLInputElement>(null);
   const blockageRef = useRef<HTMLInputElement>(null);
   const [today, setToday] = useState<Date>(() => new Date());
@@ -117,6 +128,54 @@ export default function PermitSentinel() {
     }
   }
 
+  async function handleStreetManagerFetch() {
+    setSmError("");
+    setSmMessage("");
+    setSmLoading(true);
+    try {
+      const settings = loadSettings();
+      if (!settings.streetManagerKey.trim()) {
+        throw new Error("No Street Manager key saved — add it in Settings first.");
+      }
+      const res = await fetch("/api/street-manager", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "fetch_permits",
+          key: settings.streetManagerKey.trim(),
+          secret: settings.streetManagerSecret.trim() || undefined,
+          base_url: settings.streetManagerBaseUrl.trim() || undefined,
+          limit: 200,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const parts = [data.error];
+        if (data.detail) parts.push(`detail: ${String(data.detail).slice(0, 200)}`);
+        if (data.hint) parts.push(String(data.hint));
+        throw new Error(parts.filter(Boolean).join(" — "));
+      }
+      const rawPermits: Array<Record<string, unknown>> = Array.isArray(data.permits) ? data.permits : [];
+      const parsed: Permit[] = rawPermits
+        .map(normalizePermitFromApi)
+        .filter((p) => p.permit_reference);
+      if (parsed.length === 0) {
+        setSmMessage(
+          "Connected but Street Manager returned 0 permits. Check whether your credentials expect sandbox vs production Base URL, or whether the USRN/date filters narrowed results to zero."
+        );
+        return;
+      }
+      setPermits(parsed);
+      setPermitsFile("street-manager-api");
+      setToday(new Date());
+      setSmMessage(`Fetched ${parsed.length} permits from Street Manager`);
+    } catch (e) {
+      setSmError((e as Error).message);
+    } finally {
+      setSmLoading(false);
+    }
+  }
+
   function loadSamples() {
     setPermits(parsePermitsCSV(SAMPLE_PERMITS_CSV));
     setBlockages(parseBlockagesCSV(SAMPLE_BLOCKAGES_CSV));
@@ -165,14 +224,32 @@ export default function PermitSentinel() {
             {permitsFile && <span className="text-xs text-green-400">✓ {permits.length} loaded</span>}
           </div>
           <p className="text-xs text-neutral-500 mb-3">
-            CSV export from DfT Street Manager. Flexible column matching — accepts "Permit Reference Number" or "permit_reference", DD/MM/YYYY or ISO dates, etc.
+            CSV export from DfT Street Manager, or fetch live from the API if you've saved credentials in Settings. Flexible column matching — accepts "Permit Reference Number" or "permit_reference", DD/MM/YYYY or ISO dates, etc.
           </p>
           <input ref={permitRef} type="file" accept=".csv" className="hidden"
                  onChange={(e) => { const f = e.target.files?.[0]; if (f) handlePermitsFile(f); }} />
-          <button onClick={() => permitRef.current?.click()}
-                  className="bg-blue-600 hover:bg-blue-500 px-3 py-1.5 rounded text-sm w-full">
-            {permitsFile ? `Replace (${permitsFile})` : "Upload Permits CSV"}
-          </button>
+          <div className="flex gap-2">
+            <button onClick={() => permitRef.current?.click()}
+                    className="bg-blue-600 hover:bg-blue-500 px-3 py-1.5 rounded text-sm flex-1">
+              {permitsFile ? `Replace (${permitsFile})` : "Upload Permits CSV"}
+            </button>
+            {hasSmKey && (
+              <button onClick={handleStreetManagerFetch} disabled={smLoading}
+                      className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 px-3 py-1.5 rounded text-sm flex-1">
+                {smLoading ? "Fetching..." : "Fetch from API"}
+              </button>
+            )}
+          </div>
+          {smError && (
+            <div className="text-xs text-red-400 bg-red-950/40 border border-red-900 rounded px-2 py-1.5 mt-2">
+              {smError}
+            </div>
+          )}
+          {smMessage && (
+            <div className="text-xs text-green-400 bg-green-950/40 border border-green-900 rounded px-2 py-1.5 mt-2">
+              {smMessage}
+            </div>
+          )}
         </div>
 
         <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">

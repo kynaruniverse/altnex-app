@@ -343,3 +343,23 @@ export const SAMPLE_BLOCKAGES_CSV = `Blockage Reference,Eastings,Northings,USRN,
 A55-CB1-8401,545205,258305,8401426,2026-12-10,2026-12-14,REPAIRED,Duct cleared - awaiting A55b submission
 A55-CB1-8402,545352,258422,8401427,2026-12-12,,IN_PROGRESS,Crew on site
 A55-CB1-8404,545105,258155,8401429,2026-12-15,,REPORTED,Initial survey`;
+
+export function normalizePermitFromApi(raw: Record<string, unknown>): Permit {
+  const rc = Number(raw.road_category);
+  const east = Number(raw.eastings);
+  const north = Number(raw.northings);
+  return {
+    permit_reference: String(raw.permit_reference ?? "").trim(),
+    usrn: String(raw.usrn ?? "").trim(),
+    highway_authority: String(raw.highway_authority ?? "").trim(),
+    street_name: String(raw.street_name ?? "").trim(),
+    road_category: ([0, 1, 2, 3, 4].includes(rc) ? rc : 3) as Permit["road_category"],
+    traffic_management_type: String(raw.traffic_management_type ?? "").trim(),
+    proposed_start_date: String(raw.proposed_start_date ?? "").slice(0, 10),
+    proposed_end_date: String(raw.proposed_end_date ?? "").slice(0, 10),
+    work_status: String(raw.work_status ?? "").trim(),
+    a55_blockage_ref: raw.a55_blockage_ref ? String(raw.a55_blockage_ref).trim() : undefined,
+    eastings: Number.isFinite(east) && east > 0 ? east : undefined,
+    northings: Number.isFinite(north) && north > 0 ? north : undefined,
+  };
+}
