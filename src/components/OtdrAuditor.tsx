@@ -473,12 +473,12 @@ export default function OtdrAuditor() {
           {locationMode === "auto" && (
             <div className="text-xs rounded p-2 border border-neutral-700 bg-neutral-800/50">
               {thpPremiseCount > 0 ? (
-                <span className="text-neutral-300">
+                <span className="text-green-300">
                   Photos match to the nearest premise in your QGIS layer ({thpPremiseCount} premise{thpPremiseCount === 1 ? "" : "s"} loaded).
                 </span>
               ) : (
                 <span className="text-amber-300">
-                  ⚠️ No QGIS layer loaded yet — upload one on the <a href="/" className="underline">THP page</a>, or switch to <button onClick={() => setMode("manual")} className="underline">Manual</button> mode.
+                  ⚠️ No QGIS layer loaded yet. Upload one on the <a href="/" className="underline">THP page</a>, or switch to <button onClick={() => setMode("manual")} className="underline">Manual</button> mode.
                 </span>
               )}
             </div>
