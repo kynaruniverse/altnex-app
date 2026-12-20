@@ -136,7 +136,7 @@ export default function PermitSentinel() {
     try {
       const settings = loadSettings();
       if (!settings.streetManagerKey.trim()) {
-        throw new Error("No Street Manager key saved — add it in Settings first.");
+        throw new Error("No Street Manager key saved. add it in Settings first.");
       }
       const res = await fetch("/api/street-manager", {
         method: "POST",
@@ -154,7 +154,7 @@ export default function PermitSentinel() {
         const parts = [data.error];
         if (data.detail) parts.push(`detail: ${String(data.detail).slice(0, 200)}`);
         if (data.hint) parts.push(String(data.hint));
-        throw new Error(parts.filter(Boolean).join(" — "));
+        throw new Error(parts.filter(Boolean).join(". "));
       }
       const rawPermits: Array<Record<string, unknown>> = Array.isArray(data.permits) ? data.permits : [];
       const parsed: Permit[] = rawPermits
@@ -233,7 +233,7 @@ export default function PermitSentinel() {
             {permitsFile && <span className="text-xs text-green-400">✓ {permits.length} loaded</span>}
           </div>
           <p className="text-xs text-neutral-500 mb-3">
-            CSV export from DfT Street Manager, or fetch live from the API if you've saved credentials in Settings. Flexible column matching — accepts "Permit Reference Number" or "permit_reference", DD/MM/YYYY or ISO dates, etc.
+            CSV export from DfT Street Manager, or fetch live from the API if you've saved credentials in Settings. Flexible column matching: accepts "Permit Reference Number" or "permit_reference", DD/MM/YYYY or ISO dates, etc.
           </p>
           <input ref={permitRef} type="file" accept=".csv" className="hidden"
                  onChange={(e) => { const f = e.target.files?.[0]; if (f) handlePermitsFile(f); }} />
@@ -345,15 +345,15 @@ export default function PermitSentinel() {
                 {filteredRisks.map((pr) => (
                   <tr key={pr.permit.permit_reference} className="border-b border-neutral-900 hover:bg-neutral-800/40">
                     <td className="py-2 font-mono text-[11px]">{pr.permit.permit_reference}</td>
-                    <td className="py-2">{pr.permit.street_name || "—"}</td>
+                    <td className="py-2">{pr.permit.street_name || "-"}</td>
                     <td className="py-2 text-neutral-400">{pr.permit.work_status}</td>
-                    <td className="py-2 text-right">{pr.permit.proposed_end_date || "—"}</td>
+                    <td className="py-2 text-right">{pr.permit.proposed_end_date || "-"}</td>
                     <td className={`py-2 text-right ${pr.days_remaining < 0 ? "text-red-400 font-bold" : pr.days_remaining <= 3 ? "text-amber-400" : ""}`}>
                       {pr.days_remaining < 0 ? `${pr.days_remaining}` : `${pr.days_remaining}`}
                     </td>
                     <td className="py-2 text-right text-neutral-400">£{pr.daily_charge.toLocaleString()}</td>
                     <td className={`py-2 text-right ${pr.current_exposure > 0 ? "text-red-400 font-medium" : "text-neutral-500"}`}>
-                      {pr.current_exposure > 0 ? `£${pr.current_exposure.toLocaleString()}` : "—"}
+                      {pr.current_exposure > 0 ? `£${pr.current_exposure.toLocaleString()}` : "-"}
                     </td>
                     <td className="py-2 pl-3"><RiskBadge level={pr.risk_level} /></td>
                   </tr>

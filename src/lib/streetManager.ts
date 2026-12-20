@@ -141,8 +141,8 @@ export function evaluatePermit(permit: Permit, today: Date = new Date()): Permit
       permit, risk_level: "SCHEDULED", days_remaining: daysRemaining, daily_charge: rate,
       current_exposure: 0, days_of_exposure: 0,
       recommendation: daysRemaining <= 3
-        ? "Permit starts soon — confirm resources ready."
-        : "Scheduled — no immediate action.",
+        ? "Permit starts soon: confirm resources ready."
+        : "Scheduled. no immediate action.",
     };
   }
 
@@ -150,7 +150,7 @@ export function evaluatePermit(permit: Permit, today: Date = new Date()): Permit
     return {
       permit, risk_level: "CLOSED", days_remaining: daysRemaining, daily_charge: rate,
       current_exposure: 0, days_of_exposure: 0,
-      recommendation: "Completed — verify actual completion date on Street Manager if overrun was suspected.",
+      recommendation: "Completed. verify actual completion date on Street Manager if overrun was suspected.",
     };
   }
 
@@ -248,9 +248,9 @@ export function evaluateBlockage(
   } else if (worstRisk === "HIGH") {
     recommendation = `Blockage linked to permit expiring soon. Confirm repair schedule.`;
   } else if (blockage.status === "REPAIRED" && !blockage.repair_completed_date) {
-    recommendation = "Marked repaired — add repair completion date to track A55b window.";
+    recommendation = "Marked repaired. add repair completion date to track A55b window.";
   } else if (blockage.status === "REPORTED") {
-    recommendation = "Reported — awaiting repair scheduling.";
+    recommendation = "Reported. awaiting repair scheduling.";
   } else if (blockage.status === "IN_PROGRESS") {
     recommendation = "Repair in progress.";
   }
@@ -283,7 +283,7 @@ export function generateAlerts(
         severity: "CRITICAL",
         category: "S74_OVERRUN",
         title: `Section 74 overrun: ${pr.permit.permit_reference}`,
-        message: `${pr.permit.street_name ?? "Street"} — overrun by ${pr.days_of_exposure} day(s), £${pr.current_exposure.toLocaleString()} exposure and growing at £${pr.daily_charge.toLocaleString()}/day.`,
+        message: `${pr.permit.street_name ?? "Street"}: overrun by ${pr.days_of_exposure} day(s), £${pr.current_exposure.toLocaleString()} exposure and growing at £${pr.daily_charge.toLocaleString()}/day.`,
         related_ref: pr.permit.permit_reference,
       });
     } else if (pr.risk_level === "HIGH") {
@@ -293,7 +293,7 @@ export function generateAlerts(
         title: pr.days_remaining === 0
           ? `Permit expires today: ${pr.permit.permit_reference}`
           : `Permit expiring in ${pr.days_remaining} day(s): ${pr.permit.permit_reference}`,
-        message: `${pr.permit.street_name ?? "Street"} — ${pr.recommendation}`,
+        message: `${pr.permit.street_name ?? "Street"}: ${pr.recommendation}`,
         related_ref: pr.permit.permit_reference,
       });
     }

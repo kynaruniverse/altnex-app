@@ -30,7 +30,7 @@ describe("generateClientEmail", () => {
 
   it("uses singular 'premise' for count of 1", () => {
     const email = generateClientEmail(metrics, "Sprint 1", [["Mill Road", 1]], [["B2", 1]]);
-    expect(email.body).toContain("Mill Road — 1 premise\n");
+    expect(email.body).toContain("Mill Road · 1 premise\n");
     expect(email.body).not.toContain("1 premises");
   });
 });

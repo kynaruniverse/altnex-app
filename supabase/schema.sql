@@ -1,6 +1,6 @@
 -- ALTNEX Supabase schema
 -- Run this in: Supabase Dashboard → SQL Editor → New query → Run
--- Idempotent — safe to re-run any time (after code updates, fresh projects, etc.).
+-- Idempotent. Safe to re-run any time (after code updates, fresh projects, etc.).
 --
 -- IMPORTANT: after this policy is active, the ALTNEX client MUST send an
 -- X-Workspace-Id header on every request. src/lib/supabaseSync.ts does this

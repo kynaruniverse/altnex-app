@@ -36,13 +36,11 @@ const PATTERNS = {
 export function answerQuery(rawQuery: string, store: StoreSchema): CopilotResponse {
   const q = rawQuery.trim().toLowerCase();
 
-  // Explicit commands
   if (q.startsWith("/")) {
     const cmd = COMMANDS[q.split(/\s+/)[0]];
     if (cmd) return routeIntent(cmd, store);
   }
 
-  // Intent matching in priority order
   if (PATTERNS.help.test(q)) return routeIntent("help", store);
   if (PATTERNS.email.test(q)) return routeIntent("email", store);
   if (PATTERNS.risk.test(q)) return routeIntent("risk", store);
@@ -80,14 +78,14 @@ function helpResponse(): CopilotResponse {
     title: "🤖 What I can do",
     body: `Ask me anything about your current deployment:
 
-• **THP progress** — "What's our THP?"
-• **Permit risks** — "Which permits are expiring?"
-• **A55 status** — "Show A55 deadlines"
-• **OTDR failures** — "How many OTDR failures?"
-• **Biggest risk** — "What's our biggest risk?"
-• **Total exposure** — "What's our exposure?"
-• **Client email** — "Draft a client update"
-• **Action plan** — "What should I do today?"
+• **THP progress**: "What's our THP?"
+• **Permit risks**: "Which permits are expiring?"
+• **A55 status**: "Show A55 deadlines"
+• **OTDR failures**: "How many OTDR failures?"
+• **Biggest risk**: "What's our biggest risk?"
+• **Total exposure**: "What's our exposure?"
+• **Client email**: "Draft a client update"
+• **Action plan**: "What should I do today?"
 
 Or use commands: \`/thp\` \`/permits\` \`/otdr\` \`/email\` \`/risk\` \`/action\``,
   };
@@ -96,7 +94,7 @@ Or use commands: \`/thp\` \`/permits\` \`/otdr\` \`/email\` \`/risk\` \`/action\
 function thpResponse(store: StoreSchema): CopilotResponse {
   if (!store.thp) {
     return {
-      title: "📊 THP Progress — no data",
+      title: "📊 THP Progress: no data",
       body: `No THP data available yet.\n\n→ Upload a QGIS layer on the **THP Progress** page to populate this.`,
     };
   }
@@ -104,7 +102,7 @@ function thpResponse(store: StoreSchema): CopilotResponse {
   const status = t.on_track ? "✅ On Track" : "⚠️ At Risk";
   const topStreets = [...t.streets].sort((a, b) => b.count - a.count).slice(0, 5);
   const streetLines = topStreets.length
-    ? "\n\n**Top streets completed:**\n" + topStreets.map((s) => `  • ${s.name} — ${s.count} premise${s.count === 1 ? "" : "s"}`).join("\n")
+    ? "\n\n**Top streets completed:**\n" + topStreets.map((s) => `  • ${s.name} · ${s.count} premise${s.count === 1 ? "" : "s"}`).join("\n")
     : "";
 
   return {
@@ -122,7 +120,7 @@ function thpResponse(store: StoreSchema): CopilotResponse {
 function permitsResponse(store: StoreSchema): CopilotResponse {
   if (!store.permits || store.permits.total_permits === 0) {
     return {
-      title: "🚧 Permit Status — no data",
+      title: "🚧 Permit Status: no data",
       body: `No permit data available.\n\n→ Upload a Street Manager CSV on the **Permits** page.`,
     };
   }
@@ -149,7 +147,7 @@ function permitsResponse(store: StoreSchema): CopilotResponse {
 function a55Response(store: StoreSchema): CopilotResponse {
   if (!store.permits || store.permits.total_blockages === 0) {
     return {
-      title: "🕳️ A55 Blockages — no data",
+      title: "🕳️ A55 Blockages: no data",
       body: `No A55 blockage data available.\n\n→ Upload a blockages CSV on the **Permits** page.`,
     };
   }
@@ -171,14 +169,14 @@ function a55Response(store: StoreSchema): CopilotResponse {
 function otdrResponse(store: StoreSchema): CopilotResponse {
   if (!store.otdr || store.otdr.files_audited === 0) {
     return {
-      title: "🔍 OTDR Audit — no data",
+      title: "🔍 OTDR Audit: no data",
       body: `No OTDR audit data available.\n\n→ Upload .sor traces and evidence photos on the **OTDR Audit** page.`,
     };
   }
   const o = store.otdr;
   const passRate = ((o.files_passed / o.files_audited) * 100).toFixed(1);
   const failureLines = o.failures.length
-    ? "\n\n**Failures:**\n" + o.failures.slice(0, 5).map((f) => `  ❌ ${f.file} — ${f.reason}`).join("\n")
+    ? "\n\n**Failures:**\n" + o.failures.slice(0, 5).map((f) => `  ❌ ${f.file}: ${f.reason}`).join("\n")
     : "\n\n✅ All files passed compliance.";
 
   return {
@@ -206,7 +204,7 @@ function riskResponse(store: StoreSchema): CopilotResponse {
   if (store.thp && !store.thp.on_track) {
     risks.push({
       severity: 1,
-      line: `🟠 **THP velocity at risk**\n   Currently at ${store.thp.percent_complete.toFixed(1)}% — needs ${store.thp.pace_required.toFixed(1)}/day vs actual ${store.thp.pace_actual.toFixed(1)}/day`,
+      line: `🟠 **THP velocity at risk**\n   Currently at ${store.thp.percent_complete.toFixed(1)}%. Needs ${store.thp.pace_required.toFixed(1)}/day vs actual ${store.thp.pace_actual.toFixed(1)}/day.`,
     });
   }
 
@@ -227,7 +225,7 @@ function riskResponse(store: StoreSchema): CopilotResponse {
   risks.sort((a, b) => a.severity - b.severity);
   return {
     title: "🎯 Active Risks",
-    body: `**${risks.length} risk item${risks.length > 1 ? "s" : ""} — sorted by severity:**\n\n${risks.slice(0, 8).map((r) => r.line).join("\n\n")}`,
+    body: `**${risks.length} risk item${risks.length > 1 ? "s" : ""} sorted by severity:**\n\n${risks.slice(0, 8).map((r) => r.line).join("\n\n")}`,
   };
 }
 
@@ -244,16 +242,16 @@ function exposureResponse(store: StoreSchema): CopilotResponse {
     body: `**Current exposure:** £${p.total_exposure.toLocaleString()}
 **Daily burn rate:** £${p.daily_burn.toLocaleString()}/day
 
-${p.critical > 0 ? `⚠️ ${p.critical} permit(s) in overrun — exposure is growing by £${p.daily_burn.toLocaleString()} every day.` : "✅ No permits currently in overrun."}
+${p.critical > 0 ? `⚠️ ${p.critical} permit(s) in overrun. Exposure is growing by £${p.daily_burn.toLocaleString()} every day.` : "✅ No permits currently in overrun."}
 
-**Note:** These figures use statutory maximums (Cat 0–2: £10,000/day, Cat 3–4: £2,500/day). Actual charges are negotiated with the Highway Authority.`,
+**Note:** These figures use statutory maximums (Cat 0-2: £10,000/day, Cat 3-4: £2,500/day). Actual charges are negotiated with the Highway Authority.`,
   };
 }
 
 function emailResponse(store: StoreSchema): CopilotResponse {
   if (!store.thp) {
     return {
-      title: "✉️ Client Email — no data",
+      title: "✉️ Client Email: no data",
       body: `No THP data to draft an email from.\n\n→ Upload QGIS layer on **THP Progress** page first.`,
     };
   }
@@ -288,18 +286,18 @@ function actionResponse(store: StoreSchema): CopilotResponse {
       .filter((a) => a.severity === "CRITICAL")
       .slice(0, 3)
       .forEach((a) => {
-        if (a.category === "S74_OVERRUN") actions.push(`**Apply for permit variation** on ${a.related_ref} — overrun is bleeding £${store.permits!.daily_burn.toLocaleString()}/day`);
+        if (a.category === "S74_OVERRUN") actions.push(`**Apply for permit variation** on ${a.related_ref}. Overrun is bleeding £${store.permits!.daily_burn.toLocaleString()}/day`);
         else if (a.category === "A55B_OVERDUE") actions.push(`**Submit A55b pack immediately** for ${a.related_ref} to preserve reimbursement`);
-        else if (a.category === "BLOCKAGE_CONFLICT") actions.push(`**Escalate blockage ${a.related_ref}** — linked to permit overrun`);
+        else if (a.category === "BLOCKAGE_CONFLICT") actions.push(`**Escalate blockage ${a.related_ref}** linked to permit overrun`);
       });
   }
 
   if (store.otdr && store.otdr.files_failed > 0) {
-    actions.push(`**Resolve ${store.otdr.files_failed} OTDR failure(s)** — AfP gate locked`);
+    actions.push(`**Resolve ${store.otdr.files_failed} OTDR failure(s)** to unlock AfP gate`);
   }
 
   if (store.thp && !store.thp.on_track && store.thp.days_remaining > 0) {
-    actions.push(`**Boost THP velocity** — need ${store.thp.pace_required.toFixed(1)}/day, running ${store.thp.pace_actual.toFixed(1)}/day`);
+    actions.push(`**Boost THP velocity.** Need ${store.thp.pace_required.toFixed(1)}/day, running ${store.thp.pace_actual.toFixed(1)}/day`);
   }
 
   if (actions.length === 0) {
@@ -323,7 +321,7 @@ function streetsResponse(store: StoreSchema): CopilotResponse {
     };
   }
   const sorted = [...store.thp.streets].sort((a, b) => b.count - a.count);
-  const lines = sorted.slice(0, 20).map((s) => `  • ${s.name} — ${s.count} premises (${s.polygon})`).join("\n");
+  const lines = sorted.slice(0, 20).map((s) => `  • ${s.name} · ${s.count} premises (${s.polygon})`).join("\n");
   return {
     title: `🛣️ Completed Streets (${store.thp.streets.length})`,
     body: `**Top ${Math.min(20, sorted.length)} by premises:**\n\n${lines}`,
@@ -337,7 +335,7 @@ function polygonsResponse(store: StoreSchema): CopilotResponse {
       body: `No polygon data available.\n\n→ Upload QGIS layer on **THP Progress** page.`,
     };
   }
-  const lines = [...store.thp.polygons].sort((a, b) => b.count - a.count).map((p) => `  • ${p.name} — ${p.count} premises`).join("\n");
+  const lines = [...store.thp.polygons].sort((a, b) => b.count - a.count).map((p) => `  • ${p.name} · ${p.count} premises`).join("\n");
   return {
     title: `🗺️ Completed by Polygon`,
     body: `**${store.thp.polygons.length} polygon(s):**\n\n${lines}`,

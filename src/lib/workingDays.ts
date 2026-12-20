@@ -1,4 +1,4 @@
-/** UK working-day helpers. Excludes weekends; does NOT account for bank holidays — add a list if needed. */
+/** UK working-day helpers. Excludes weekends; does NOT account for bank holidays. Add a list if needed. */
 
 export function parseDateOnly(iso: string): Date {
   const [y, m, d] = iso.split("-").map(Number);

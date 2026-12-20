@@ -117,7 +117,7 @@ class handler(BaseHTTPRequestHandler):
                 return
 
             if action == "test":
-                self._respond(200, {"message": f"Street Manager reachable (HTTP {status}) — credentials accepted ✓"})
+                self._respond(200, {"message": f"Street Manager reachable (HTTP {status}). Credentials accepted ✓"})
                 return
 
             try:

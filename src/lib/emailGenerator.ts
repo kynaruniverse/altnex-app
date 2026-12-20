@@ -6,12 +6,12 @@ export function generateClientEmail(
   streets: [string, number][],
   polygons: [string, number][]
 ): { subject: string; body: string } {
-  const streetList = streets.map(([n, c]) => `  • ${n} — ${c} premise${c === 1 ? "" : "s"}`).join("\n");
-  const polygonList = polygons.map(([n, c]) => `  • ${n} — ${c} premise${c === 1 ? "" : "s"}`).join("\n");
+  const streetList = streets.map(([n, c]) => `  • ${n} . ${c} premise${c === 1 ? "" : "s"}`).join("\n");
+  const polygonList = polygons.map(([n, c]) => `  • ${n} . ${c} premise${c === 1 ? "" : "s"}`).join("\n");
   const pct = metrics.percent_complete.toFixed(1);
   const statusLabel = metrics.on_track ? "✅ On Track" : "⚠️ At Risk";
 
-  const subject = `${sprintLabel} FTTP Update — ${metrics.completed_thp}/${metrics.target_thp} THP (${pct}%)`;
+  const subject = `${sprintLabel} FTTP Update · ${metrics.completed_thp}/${metrics.target_thp} THP (${pct}%)`;
 
   const body = `Dear Client,
 

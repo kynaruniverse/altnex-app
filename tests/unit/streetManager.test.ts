@@ -28,7 +28,7 @@ const mkBlockage = (o: Partial<A55Blockage> = {}): A55Blockage => ({
   ...o,
 });
 
-describe("evaluatePermit — risk tiers", () => {
+describe("evaluatePermit: risk tiers", () => {
   it("CRITICAL when overrun (past end date)", () => {
     const r = evaluatePermit(mkPermit({ proposed_end_date: "2026-12-10" }), parseDateOnly("2026-12-15"));
     expect(r.risk_level).toBe("CRITICAL");
@@ -63,7 +63,7 @@ describe("evaluatePermit — risk tiers", () => {
   });
 });
 
-describe("evaluatePermit — road category rates", () => {
+describe("evaluatePermit: road category rates", () => {
   it("£10,000/day for cat 2 (traffic sensitive)", () => {
     const r = evaluatePermit(
       mkPermit({ road_category: 2, proposed_end_date: "2026-12-10" }),
@@ -83,7 +83,7 @@ describe("evaluatePermit — road category rates", () => {
   });
 });
 
-describe("evaluatePermit — status phases", () => {
+describe("evaluatePermit: status phases", () => {
   it("SCHEDULED for 'Proposed' status", () => {
     const r = evaluatePermit(mkPermit({ work_status: "Proposed" }), parseDateOnly("2026-12-01"));
     expect(r.risk_level).toBe("SCHEDULED");
@@ -105,7 +105,7 @@ describe("evaluatePermit — status phases", () => {
   });
 });
 
-describe("evaluateBlockage — A55b deadline tracking", () => {
+describe("evaluateBlockage: A55b deadline tracking", () => {
   it("NOT_DUE when plenty of working days remain", () => {
     const b = mkBlockage({ status: "REPAIRED", repair_completed_date: "2026-12-17" });
     const r = evaluateBlockage(b, [], [], parseDateOnly("2026-12-18"));
@@ -140,7 +140,7 @@ describe("evaluateBlockage — A55b deadline tracking", () => {
   });
 });
 
-describe("evaluateBlockage — permit linkage", () => {
+describe("evaluateBlockage: permit linkage", () => {
   it("links via a55_blockage_ref", () => {
     const b = mkBlockage({ blockage_ref: "A55-XYZ", status: "IN_PROGRESS" });
     const p = mkPermit({ permit_reference: "P-1", a55_blockage_ref: "A55-XYZ" });

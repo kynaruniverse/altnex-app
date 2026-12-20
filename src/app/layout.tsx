@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "ALTNEX — FTTP Project Intelligence",
+  title: "ALTNEX · FTTP Project Intelligence",
   description: "AI-augmented FTTP project management & operational delivery engine",
 };
 

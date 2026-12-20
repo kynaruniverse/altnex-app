@@ -39,7 +39,7 @@ export function generateBriefing(store: StoreSchema): BriefingOutput {
   } else {
     sections.push({
       heading: "THP SPRINT",
-      lines: ["No data — upload QGIS layer on THP Progress page"],
+      lines: ["No data. Upload QGIS layer on THP Progress page"],
       tone: "neutral",
     });
   }
@@ -49,7 +49,7 @@ export function generateBriefing(store: StoreSchema): BriefingOutput {
   if (store.permits) {
     const p = store.permits;
     if (p.critical > 0) {
-      riskLines.push(`🔴 ${p.critical} permit(s) in Section 74 overrun — £${p.total_exposure.toLocaleString()} exposure, +£${p.daily_burn.toLocaleString()}/day`);
+      riskLines.push(`🔴 ${p.critical} permit(s) in Section 74 overrun: £${p.total_exposure.toLocaleString()} exposure, +£${p.daily_burn.toLocaleString()}/day`);
       worstSeverity = 2;
       headline = "Section 74 overrun critical";
     }
@@ -68,7 +68,7 @@ export function generateBriefing(store: StoreSchema): BriefingOutput {
     }
   }
   if (store.otdr && store.otdr.files_failed > 0) {
-    riskLines.push(`🟠 ${store.otdr.files_failed} evidence file(s) failed compliance — AfP gate locked`);
+    riskLines.push(`🟠 ${store.otdr.files_failed} evidence file(s) failed compliance: AfP gate locked`);
     if (worstSeverity < 1) { worstSeverity = 1; headline = "OTDR failures outstanding"; }
   }
 
@@ -112,14 +112,14 @@ export function generateBriefing(store: StoreSchema): BriefingOutput {
   }
 
   const copyText = [
-    `☀️ ALTNEX Morning Brief — ${dayLabel}`,
+    `☀️ ALTNEX Morning Brief . ${dayLabel}`,
     "",
     ...sections.flatMap((s) => [s.heading, ...s.lines.map((l) => `  ${l}`), ""]),
     `Generated ${timeLabel}`,
   ].join("\n");
 
   return {
-    greeting: `☀️ Morning Brief — ${dayLabel}`,
+    greeting: `☀️ Morning Brief . ${dayLabel}`,
     sections,
     headline,
     copyText,
@@ -129,9 +129,9 @@ export function generateBriefing(store: StoreSchema): BriefingOutput {
 function pickTopAction(store: StoreSchema): string | null {
   if (store.permits) {
     const overrun = store.permits.alerts.find((a) => a.category === "S74_OVERRUN");
-    if (overrun) return `${overrun.title} — ${overrun.message} Apply for permit variation immediately.`;
+    if (overrun) return `${overrun.title}. ${overrun.message} Apply for permit variation immediately.`;
     const a55Overdue = store.permits.alerts.find((a) => a.category === "A55B_OVERDUE");
-    if (a55Overdue) return `Submit A55b pack for ${a55Overdue.related_ref} immediately — deadline passed.`;
+    if (a55Overdue) return `Submit A55b pack for ${a55Overdue.related_ref} immediately . deadline passed.`;
     const a55Soon = store.permits.alerts.find((a) => a.category === "A55B_SOON");
     if (a55Soon) return `Prepare A55b evidence pack for ${a55Soon.related_ref}.`;
   }
@@ -139,7 +139,7 @@ function pickTopAction(store: StoreSchema): string | null {
     return `Resolve ${store.otdr.files_failed} OTDR failure(s) to unlock AfP payment gate.`;
   }
   if (store.thp && !store.thp.on_track) {
-    return `Boost THP velocity — need ${store.thp.pace_required.toFixed(1)}/day, currently ${store.thp.pace_actual.toFixed(1)}/day.`;
+    return `Boost THP velocity: need ${store.thp.pace_required.toFixed(1)}/day, currently ${store.thp.pace_actual.toFixed(1)}/day.`;
   }
   return null;
 }

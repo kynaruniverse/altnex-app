@@ -1,7 +1,7 @@
 const TINY_JPEG_B64 =
   "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=";
 
-// Matches OS Grid 545200, 258300 (P1 in samplePremises) — so the sample photo auto-matches if the THP sample is loaded
+// Matches OS Grid 545200, 258300 (P1 in samplePremises), so the sample photo auto-matches if the THP sample is loaded
 export const SAMPLE_PHOTO_LAT = 52.2053;
 export const SAMPLE_PHOTO_LON = 0.1218;
 
@@ -26,7 +26,7 @@ function buildExifApp1(lat: number, lon: number): Uint8Array {
   dv.setUint16(2, 42, true);
   dv.setUint32(4, 8, true); // IFD0 at offset 8
 
-  // IFD0: 1 entry — GPSInfoIFDPointer (0x8825) -> offset 26
+  // IFD0: 1 entry, GPSInfoIFDPointer (0x8825) -> offset 26
   dv.setUint16(8, 1, true);
   dv.setUint16(10, 0x8825, true);
   dv.setUint16(12, 4, true); // LONG

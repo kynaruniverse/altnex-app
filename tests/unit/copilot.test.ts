@@ -36,7 +36,7 @@ const populated: StoreSchema = {
   },
 };
 
-describe("answerQuery — intent routing", () => {
+describe("answerQuery: intent routing", () => {
   it("/thp routes to THP response", () => {
     expect(answerQuery("/thp", populated).title).toContain("THP");
   });
@@ -74,7 +74,7 @@ describe("answerQuery — intent routing", () => {
   });
 });
 
-describe("answerQuery — missing data handling", () => {
+describe("answerQuery: missing data handling", () => {
   it("THP query with empty store reports no data", () => {
     expect(answerQuery("What's our THP?", emptyStore).title.toLowerCase()).toContain("no data");
   });

@@ -1,4 +1,4 @@
-"""SR-4731 .sor OTDR trace parser — Vercel Python serverless function."""
+"""SR-4731 .sor OTDR trace parser. Vercel Python serverless function."""
 import base64
 import json
 import struct

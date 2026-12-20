@@ -127,7 +127,7 @@ export default function OtdrAuditor() {
         if (!manualTarget) {
           throw new Error(
             locationMode === "auto"
-              ? "Auto-match needs a QGIS layer — upload one on the THP page, or switch to Manual mode below."
+              ? "Auto-match needs a QGIS layer.  upload one on the THP page, or switch to Manual mode below."
               : "Enter both latitude and longitude (or eastings and northings) before uploading photos"
           );
         }
@@ -169,7 +169,7 @@ export default function OtdrAuditor() {
               continue;
             }
             if (nearest.distance_m > tolerance) {
-              const reason = `Nearest planned premise ${nearest.premise.id || nearest.premise.street} is ${nearest.distance_m.toFixed(0)}m away — exceeds ${tolerance}m tolerance`;
+              const reason = `Nearest planned premise ${nearest.premise.id || nearest.premise.street} is ${nearest.distance_m.toFixed(0)}m away. Exceeds ${tolerance}m tolerance.`;
               const result: PhotoAuditResult = {
                 has_gps: true,
                 photo_gps: { latitude: gps.latitude, longitude: gps.longitude },
@@ -373,8 +373,8 @@ export default function OtdrAuditor() {
             <div className="text-2xl font-bold mt-1">{afpUnlocked ? "🔓 UNLOCKED" : "🔒 LOCKED"}</div>
           </div>
           <div className="text-right text-xs space-y-1">
-            <div>OTDR: {sorResult ? (sorPassed ? "✅ PASS" : "❌ FAIL") : "—"}</div>
-            <div>Photos: {photoResults.length > 0 ? (allPhotosPassed ? `✅ ${photoResults.length} PASS` : `❌ ${photoResults.filter((p) => p.result.verdict === "FAIL").length} FAIL`) : "—"}</div>
+            <div>OTDR: {sorResult ? (sorPassed ? "✅ PASS" : "❌ FAIL") : "-"}</div>
+            <div>Photos: {photoResults.length > 0 ? (allPhotosPassed ? `✅ ${photoResults.length} PASS` : `❌ ${photoResults.filter((p) => p.result.verdict === "FAIL").length} FAIL`) : "-"}</div>
           </div>
         </div>
       </div>
@@ -461,11 +461,11 @@ export default function OtdrAuditor() {
             <div className="flex gap-2 text-xs flex-wrap">
               <button onClick={() => setMode("auto")}
                       className={`px-3 py-1 rounded ${locationMode === "auto" ? "bg-blue-600" : "bg-neutral-800"}`}>
-                Auto — match to my QGIS layer
+                Auto (match to my QGIS layer)
               </button>
               <button onClick={() => setMode("manual")}
                       className={`px-3 py-1 rounded ${locationMode === "manual" ? "bg-blue-600" : "bg-neutral-800"}`}>
-                Manual — enter coordinates
+                Manual (enter coordinates)
               </button>
             </div>
           </div>
@@ -546,7 +546,7 @@ export default function OtdrAuditor() {
                   <div className="text-neutral-300 mt-1">
                     {p.result.gps_pass ? "Matched to " : "Nearest premise: "}
                     {p.result.matched_premise.id || "premise"}
-                    {p.result.matched_premise.street && ` — ${p.result.matched_premise.street}`}
+                    {p.result.matched_premise.street && ` . ${p.result.matched_premise.street}`}
                     {p.result.matched_premise.polygon && ` (${p.result.matched_premise.polygon})`}
                     {p.result.distance_m !== undefined && ` · ${p.result.distance_m}m away`}
                     {p.result.gps_pass ? " ✓" : " ❌"}

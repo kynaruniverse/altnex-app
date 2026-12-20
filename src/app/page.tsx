@@ -187,7 +187,7 @@ export default function Home() {
             <summary className="text-lg font-semibold cursor-pointer">
               Manual Overrides{" "}
               <span className="text-xs text-neutral-500 font-normal">
-                — target {targetTHP} THP · {sprintDays}d from {sprintStart}
+                (target {targetTHP} THP · {sprintDays}d from {sprintStart})
               </span>
             </summary>
             <div className="space-y-4 mt-4">
@@ -262,7 +262,7 @@ export default function Home() {
                   <ul className="mt-2 space-y-1">
                     {manualStreets.map((ms, i) => (
                       <li key={i} className="flex justify-between items-center text-sm bg-neutral-800 px-2 py-1 rounded">
-                        <span>{ms.name} — {ms.count}</span>
+                        <span>{ms.name} · {ms.count}</span>
                         <button
                           onClick={() => setManualStreets(manualStreets.filter((_, j) => j !== i))}
                           className="text-red-400 hover:text-red-300 text-xs"

@@ -72,18 +72,18 @@ function saveSpend() {
         sub: `${store.thp.percent_complete.toFixed(1)}% · ${store.thp.on_track ? "On Track ✅" : "At Risk ⚠️"}`,
         tone: store.thp.on_track ? "ok" : "warn",
       }
-    : { label: "THP Sprint", value: "—", sub: "Upload QGIS on THP page", tone: "neutral" };
+   : { label: "THP Sprint", value: "-", sub: "Upload QGIS on THP page", tone: "neutral" };
 
   const otdrCard = store.otdr
     ? {
         label: "OTDR Pass Rate",
-        value: store.otdr.files_audited > 0
-          ? `${((store.otdr.files_passed / store.otdr.files_audited) * 100).toFixed(0)}%`
-          : "—",
+        value: store.otdr.files_audited > 0 ?
+        `${((store.otdr.files_passed / store.otdr.files_audited) * 100).toFixed(0)}%` :
+        "-",
         sub: `${store.otdr.files_passed} pass · ${store.otdr.files_failed} fail`,
         tone: store.otdr.files_failed > 0 ? "warn" : "ok",
       }
-    : { label: "OTDR Pass Rate", value: "—", sub: "Upload .sor / photos", tone: "neutral" };
+    : { label: "OTDR Pass Rate", value: "-", sub: "Upload .sor / photos", tone: "neutral" };
 
   const permitsCard = store.permits
     ? {
@@ -96,7 +96,7 @@ function saveSpend() {
         sub: `${store.permits.total_permits} permits tracked`,
         tone: store.permits.critical > 0 ? "danger" : store.permits.high > 0 ? "warn" : "ok",
       }
-    : { label: "Permit Risk", value: "—", sub: "Upload Street Manager CSV", tone: "neutral" };
+    : { label: "Permit Risk", value: "-", sub: "Upload Street Manager CSV", tone: "neutral" };
 
   const exposureCard = store.permits && store.permits.total_exposure > 0
     ? {
@@ -201,7 +201,7 @@ function saveSpend() {
                   <div className="text-lg font-medium">
                     {store.thp.total_spend_gbp !== undefined && store.thp.completed_thp > 0
                       ? `£${(store.thp.total_spend_gbp / store.thp.completed_thp).toLocaleString("en-GB", { maximumFractionDigits: 2 })}`
-                      : "—"}
+                      : "-"}
                   </div>
                   <div className="text-[10px] text-neutral-500 mt-0.5">cost per verified RFS premise</div>
                 </div>
@@ -210,7 +210,7 @@ function saveSpend() {
                   <div className="text-lg font-medium">
                     {store.otdr?.total_length_m !== undefined && store.thp.days_elapsed > 0
                       ? `${(store.otdr.total_length_m / store.thp.days_elapsed).toFixed(1)} m/day`
-                      : "—"}
+                      : "-"}
                   </div>
                   <div className="text-[10px] text-neutral-500 mt-0.5">
                     {store.otdr?.total_length_m !== undefined
@@ -224,7 +224,7 @@ function saveSpend() {
                 <span className="font-medium text-neutral-200">
                   {store.otdr && store.otdr.files_audited > 0
                     ? `${((store.otdr.files_failed / store.otdr.files_audited) * 100).toFixed(1)}%`
-                    : "—"}
+                    : "-"}
                 </span>
                 {store.otdr && store.otdr.files_audited > 0 && (
                   <span className="text-neutral-500">

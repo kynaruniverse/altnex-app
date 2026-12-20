@@ -35,7 +35,7 @@ export default function SettingsPanel() {
     };
     setSettings(merged);
     saveSettings(merged);
-    setSavedMsg("Setup link loaded ✓ — you're connected");
+    setSavedMsg("Setup link loaded ✓. You're connected");
     window.history.replaceState({}, "", window.location.pathname);
   }, []);
 
@@ -122,13 +122,13 @@ export default function SettingsPanel() {
         <p className="text-xs text-neutral-400">
           Optional. Once configured, module uploads save to both this browser and cloud storage, so the Command Center can sync across devices.
           First-time setup: open the SQL Editor in your cloud project and run{" "}
-          <code className="bg-neutral-800 px-1 rounded">supabase/schema.sql</code> from this repo. Idempotent — safe to re-run after future code updates.
+          <code className="bg-neutral-800 px-1 rounded">supabase/schema.sql</code> from this repo. Idempotent, safe to re-run after future code updates.
         </p>
 
         <div className="grid grid-cols-1 gap-3">
           <div>
             <label className="text-xs text-neutral-400 block mb-1">
-              Shared workspace key — treat it like a password. Anyone with this key + the cloud details can read/write your team's data.
+              Shared workspace key. Treat it like a password. Anyone with this key and the cloud details can read or write your team's data.
             </label>
             <div className="flex gap-2">
               <input
@@ -193,7 +193,7 @@ export default function SettingsPanel() {
         </div>
         {canCopyLink && (
           <p className="text-xs text-neutral-500">
-            Setup link contains your workspace key — send over WhatsApp or a DM, not a public channel.
+            Setup link contains your workspace key. send over WhatsApp or a DM, not a public channel.
           </p>
         )}
         {supabaseTest && <div className="text-xs text-neutral-300 bg-neutral-800 rounded px-2 py-1.5">{supabaseTest}</div>}
@@ -289,14 +289,14 @@ export default function SettingsPanel() {
       <section className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 space-y-3">
         <h2 className="font-semibold">📬 Morning Brief Auto-Delivery</h2>
         <p className="text-xs text-neutral-400">
-          Automated delivery runs on the Vercel server (Vercel Cron), not in this browser — the cron doesn't see localStorage, so it reads from cloud storage using server-side env vars. Configure once in your Vercel project → <span className="text-neutral-200">Settings → Environment Variables</span>:
+          Automated delivery runs on the Vercel server (Vercel Cron), not in this browser. the cron doesn't see localStorage, so it reads from cloud storage using server-side env vars. Configure once in your Vercel project → <span className="text-neutral-200">Settings → Environment Variables</span>:
         </p>
         <ul className="text-xs text-neutral-300 space-y-1 font-mono bg-neutral-950 border border-neutral-800 rounded p-3 break-all">
           <li>SUPABASE_URL = <span className="text-neutral-500">your cloud project URL</span></li>
           <li>SUPABASE_ANON_KEY = <span className="text-neutral-500">your cloud access key</span></li>
           <li>WORKSPACE_ID = <span className="text-neutral-500">same as workspace key above</span></li>
           <li>WEBHOOK_URL = <span className="text-neutral-500">https://discord.com/api/webhooks/…</span></li>
-          <li>CRON_SECRET = <span className="text-neutral-500">any random string (recommended — secures the endpoint)</span></li>
+          <li>CRON_SECRET = <span className="text-neutral-500">any random string (recommended, secures the endpoint)</span></li>
         </ul>
       </section>
 
