@@ -94,11 +94,11 @@ function safeParse<T>(raw: string | null): T | null {
   }
 }
 
-export function saveThpSnapshot(s: ThpSnapshot) {
+export function saveThpSnapshot(s: ThpSnapshot, opts?: { cloud?: boolean }) {
   if (typeof window === "undefined") return;
   try {
     localStorage.setItem(key("thp"), JSON.stringify(s));
-    void pushSnapshot("thp", s);
+    if (opts?.cloud !== false) void pushSnapshot("thp", s);
   } catch {}
 }
 

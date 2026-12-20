@@ -1,6 +1,8 @@
 /** UK working-day helpers. Excludes weekends and UK bank holidays. */
 
-const UK_BANK_HOLIDAYS = new Set < string > ([
+// England & Wales only (Scotland and NI differ). Covers 2026-2027: extend this list
+// before 2028, or deadlines will silently revert to weekends-only.
+const UK_BANK_HOLIDAYS = new Set<string>([
   // 2026
   "2026-01-01",
   "2026-04-03",

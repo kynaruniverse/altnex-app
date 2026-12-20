@@ -224,7 +224,7 @@ describe("parsePermitsCSV", () => {
   });
 
   it("parses 'Mon DD, YYYY' dates", () => {
-    const csv = "Permit Reference Number,Proposed Start Date,Proposed End Date\nTSR-1,Dec 1, 2026,Dec 15, 2026";
+    const csv = "Permit Reference Number,Proposed Start Date,Proposed End Date\nTSR-1,\"Dec 1, 2026\",\"Dec 15, 2026\"";
     const result = parsePermitsCSV(csv);
     expect(result[0].proposed_start_date).toBe("2026-12-01");
     expect(result[0].proposed_end_date).toBe("2026-12-15");

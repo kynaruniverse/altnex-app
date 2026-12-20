@@ -2,16 +2,20 @@
 No server-side credentials held. Callers must supply their own key/secret."""
 import base64
 import json
+import os
 import urllib.parse
 import urllib.request
 import urllib.error
 from http.server import BaseHTTPRequestHandler
 
 
-ALLOWED_HOSTS = {
-    "api.sandbox.streetmanager.dft.gov.uk",
-    "api.streetmanager.dft.gov.uk",
-    "streetmanager.dft.gov.uk",
+# Sandbox host confirmed from published client libraries. Add the production host
+# (and any others) via STREET_MANAGER_ALLOWED_HOSTS, comma-separated, once you
+# have confirmed it from DfT's documentation.
+ALLOWED_HOSTS = {"api.sandbox.manage-roadworks.service.gov.uk"} | {
+    h.strip().lower()
+    for h in os.environ.get("STREET_MANAGER_ALLOWED_HOSTS", "").split(",")
+    if h.strip()
 }
 
 
@@ -100,7 +104,7 @@ class handler(BaseHTTPRequestHandler):
 
             if not raw_base:
                 self._respond(400, {
-                    "error": "base_url is required (e.g. https://api.sandbox.streetmanager.dft.gov.uk/streetmanager)",
+                    "error": "base_url is required (e.g. https://api.sandbox.manage-roadworks.service.gov.uk)",
                 })
                 return
 
@@ -149,10 +153,14 @@ class handler(BaseHTTPRequestHandler):
                     status = resp.status
             except urllib.error.HTTPError as e:
                 # Do not echo the upstream body back to the caller
-                self._respond(e.code, {
+                code = e.code if e.code >= 400 else 502
+                self._respond(code, {
                     "error": f"Street Manager returned HTTP {e.code}",
                     "hint": "Check whether your credentials expect Basic or Bearer auth and whether the Base URL is sandbox or production.",
                 })
+                return
+            except urllib.error.URLError:
+                self._respond(502, {"error": "Could not reach Street Manager"})
                 return
 
             if action == "test":

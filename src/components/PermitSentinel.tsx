@@ -5,7 +5,7 @@ import {
 } from "@/types";
 import {
   parsePermitsCSV, parseBlockagesCSV,
-  evaluatePermit, evaluateBlockage, generateAlerts,
+  evaluatePermit, evaluateBlockage, generateAlerts, permitsMissingEndDate,
   normalizePermitFromApi,
   SAMPLE_PERMITS_CSV, SAMPLE_BLOCKAGES_CSV,
 } from "@/lib/streetManager";
@@ -136,7 +136,10 @@ export default function PermitSentinel() {
     try {
       const settings = loadSettings();
       if (!settings.streetManagerKey.trim()) {
-        throw new Error("No Street Manager key saved. add it in Settings first.");
+        throw new Error("No Street Manager key saved. Add it in Settings first.");
+      }
+      if (!settings.streetManagerBaseUrl.trim()) {
+        throw new Error("No Street Manager Base URL saved. Add it in Settings first.");
       }
       const res = await fetch("/api/street-manager", {
         method: "POST",
@@ -281,6 +284,14 @@ export default function PermitSentinel() {
       {error && (
         <div className="bg-red-950/40 border border-red-900 rounded px-3 py-2 text-sm text-red-300">
           {error}
+        </div>
+      )}
+
+      {permitsMissingEndDate(permits).length > 0 && (
+        <div className="bg-amber-950/40 border border-amber-900 rounded px-3 py-2 text-sm text-amber-300">
+          ⚠️ {permitsMissingEndDate(permits).length} permit(s) have no readable end date and are excluded from risk and exposure:{" "}
+          {permitsMissingEndDate(permits).slice(0, 5).map((p) => p.permit_reference).join(", ")}
+          {permitsMissingEndDate(permits).length > 5 ? ", …" : ""}. Check the date format in your CSV.
         </div>
       )}
 

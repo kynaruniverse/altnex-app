@@ -144,6 +144,11 @@ function statusPhase(status: string): "ACTIVE" | "COMPLETED" | "SCHEDULED" | "CA
   return "SCHEDULED";
 }
 
+/** Permits that evaluatePermit() skips because no readable end date was found (cancelled permits excluded). */
+export function permitsMissingEndDate(permits: Permit[]): Permit[] {
+  return permits.filter((p) => !p.proposed_end_date && statusPhase(p.work_status) !== "CANCELLED");
+}
+
 export function evaluatePermit(permit: Permit, today: Date = new Date()): PermitRisk {
   const todayD = todayDateOnly(today);
   const end = permit.proposed_end_date ? parseDateOnly(permit.proposed_end_date) : null;

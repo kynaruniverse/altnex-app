@@ -10,6 +10,7 @@ import { isRFS } from "@/lib/geojsonParser";
 import { generateClientEmail } from "@/lib/emailGenerator";
 import { parseDateOnly, todayDateOnly, calendarDaysBetween } from "@/lib/workingDays";
 import { saveThpSnapshot, loadStore } from "@/lib/store";
+import { pushSnapshot } from "@/lib/supabaseSync";
 import { detectAndConvertCoords } from "@/lib/osGrid";
 
 function addDays(iso: string, days: number): string {
@@ -127,9 +128,8 @@ export default function Home() {
 
   useEffect(() => {
     if (!thpSnapshotData) return;
-    const timeout = setTimeout(() => {
-      const existing = loadStore().thp;
-      saveThpSnapshot({
+    const existing = loadStore().thp;
+    const snapshot = {
         completed_thp: metrics.completed_thp,
         target_thp: metrics.target_thp,
         percent_complete: metrics.percent_complete,
@@ -145,7 +145,10 @@ export default function Home() {
         premises: thpSnapshotData.premises,
         total_spend_gbp: existing?.total_spend_gbp,
         last_updated: new Date().toISOString(),
-      });
+      };
+    saveThpSnapshot(snapshot, { cloud: false });
+    const timeout = setTimeout(() => {
+      void pushSnapshot("thp", snapshot);
     }, 800);
     return () => clearTimeout(timeout);
   }, [thpSnapshotData, metrics, sprintStart]);

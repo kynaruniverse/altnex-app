@@ -230,7 +230,7 @@ export default function SettingsPanel() {
             <input
               value={settings.streetManagerBaseUrl}
               onChange={(e) => update("streetManagerBaseUrl", e.target.value)}
-              placeholder="https://api.sandbox.streetmanager.dft.gov.uk/streetmanager"
+              placeholder="https://api.sandbox.manage-roadworks.service.gov.uk"
               className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
             />
           </div>
