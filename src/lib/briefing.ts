@@ -26,7 +26,7 @@ export function generateBriefing(store: StoreSchema): BriefingOutput {
       `${t.completed_thp} / ${t.target_thp} THP (${t.percent_complete.toFixed(1)}%)`,
       `${t.days_remaining} of ${t.sprint_days} days remaining · pace ${t.pace_actual.toFixed(1)}/day vs ${t.pace_required.toFixed(1)}/day needed`,
     ];
-    if (s.is_stale) lines.push(`⚠️ Data is ${s.label} old — re-upload QGIS layer`);
+    if (s.is_stale) lines.push(`⚠️ Data from ${s.label}. Re-upload QGIS layer.`);
     sections.push({
       heading: t.on_track ? "THP SPRINT ✅" : "THP SPRINT ⚠️",
       lines,
