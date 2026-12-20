@@ -19,6 +19,9 @@ class handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             length = int(self.headers.get("Content-Length", 0))
+            if length > 200000:
+                self._respond(413, {"error": "Request too large"})
+                return
             body = json.loads(self.rfile.read(length) or b"{}")
             query = (body.get("query") or "").strip()
             store = body.get("store") or {}
@@ -35,14 +38,6 @@ class handler(BaseHTTPRequestHandler):
                 or body.get("api_key")
                 or ""
             ).strip()
-
-            if not api_key:
-                if os.environ.get("ANTHROPIC_API_KEY"):
-                    provider = provider or "anthropic"
-                    api_key = os.environ.get("ANTHROPIC_API_KEY")
-                elif os.environ.get("OPENAI_API_KEY"):
-                    provider = provider or "openai"
-                    api_key = os.environ.get("OPENAI_API_KEY")
 
             if not api_key or provider not in ("anthropic", "openai"):
                 self._respond(501, {

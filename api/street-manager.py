@@ -1,16 +1,46 @@
 """DfT Street Manager adapter with BYOK (bring-your-own-key).
-Users paste their own credentials in ALTNEX Settings; CSV import remains the fallback.
-Note: exact DfT auth/endpoints vary by partner onboarding; base URL and key/secret are configurable."""
+No server-side credentials held. Callers must supply their own key/secret."""
 import base64
 import json
-import os
 import urllib.parse
 import urllib.request
 import urllib.error
 from http.server import BaseHTTPRequestHandler
 
 
-DEFAULT_BASE = "https://api.sandbox.streetmanager.dft.gov.uk/streetmanager"
+ALLOWED_HOSTS = {
+    "api.sandbox.streetmanager.dft.gov.uk",
+    "api.streetmanager.dft.gov.uk",
+    "streetmanager.dft.gov.uk",
+}
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _validate_base_url(base: str) -> str:
+    parsed = urllib.parse.urlparse(base)
+    if parsed.scheme != "https":
+        raise ValueError("base_url must use https")
+    host = (parsed.hostname or "").lower()
+    if host not in ALLOWED_HOSTS:
+        raise ValueError(f"base_url host not allowed: {host}")
+    return base.rstrip("/")
+
+
+def _safe_road_category(raw: dict) -> int:
+    v = raw.get("roadCategory")
+    if v is None or v == "":
+        v = raw.get("road_category")
+    if v is None or v == "":
+        return 3
+    try:
+        n = int(v)
+        return n if n in (0, 1, 2, 3, 4) else 3
+    except (ValueError, TypeError):
+        return 3
 
 
 def normalize_permit(raw: dict) -> dict:
@@ -26,7 +56,7 @@ def normalize_permit(raw: dict) -> dict:
             or raw.get("highwayAuthorityName")
             or "",
         "street_name": raw.get("streetName") or raw.get("street_name") or "",
-        "road_category": int(raw.get("roadCategory") or raw.get("road_category") or 3),
+        "road_category": _safe_road_category(raw),
         "traffic_management_type": raw.get("trafficManagementType")
             or raw.get("traffic_management_type")
             or "",
@@ -48,30 +78,39 @@ class handler(BaseHTTPRequestHandler):
             key = (
                 self.headers.get("X-Street-Manager-Key")
                 or body.get("key")
-                or os.environ.get("STREET_MANAGER_API_KEY")
                 or ""
             ).strip()
             secret = (
                 self.headers.get("X-Street-Manager-Secret")
                 or body.get("secret")
-                or os.environ.get("STREET_MANAGER_API_SECRET")
                 or ""
             ).strip()
-            base = (
+            raw_base = (
                 body.get("base_url")
                 or self.headers.get("X-Street-Manager-Base-Url")
-                or os.environ.get("STREET_MANAGER_BASE_URL")
-                or DEFAULT_BASE
-            ).strip().rstrip("/")
-
-            action = (body.get("action") or "test").strip().lower()
+                or ""
+            ).strip()
 
             if not key:
-                self._respond(501, {
+                self._respond(401, {
                     "error": "No Street Manager key provided",
                     "hint": "Enter your own DfT Street Manager key in ALTNEX Settings, or upload a CSV on the Permits page.",
                 })
                 return
+
+            if not raw_base:
+                self._respond(400, {
+                    "error": "base_url is required (e.g. https://api.sandbox.streetmanager.dft.gov.uk/streetmanager)",
+                })
+                return
+
+            try:
+                base = _validate_base_url(raw_base)
+            except ValueError as e:
+                self._respond(400, {"error": str(e)})
+                return
+
+            action = (body.get("action") or "test").strip().lower()
 
             headers = {"Accept": "application/json"}
             if secret:
@@ -103,27 +142,29 @@ class handler(BaseHTTPRequestHandler):
                 url += "?" + urllib.parse.urlencode(params)
 
             req = urllib.request.Request(url, headers=headers, method="GET")
+            opener = urllib.request.build_opener(_NoRedirect)
             try:
-                with urllib.request.urlopen(req, timeout=25) as resp:
+                with opener.open(req, timeout=25) as resp:
                     raw = resp.read().decode("utf-8", errors="ignore")
                     status = resp.status
             except urllib.error.HTTPError as e:
-                detail = e.read().decode("utf-8", errors="ignore")[:500]
+                # Do not echo the upstream body back to the caller
                 self._respond(e.code, {
                     "error": f"Street Manager returned HTTP {e.code}",
-                    "detail": detail,
-                    "hint": "Check whether your credentials expect Basic vs Bearer auth and whether the Base URL is sandbox or production.",
+                    "hint": "Check whether your credentials expect Basic or Bearer auth and whether the Base URL is sandbox or production.",
                 })
                 return
 
             if action == "test":
-                self._respond(200, {"message": f"Street Manager reachable (HTTP {status}). Credentials accepted ✓"})
+                self._respond(200, {
+                    "message": f"Street Manager reachable (HTTP {status}). Credentials accepted ✓",
+                })
                 return
 
             try:
                 payload = json.loads(raw)
             except Exception:
-                self._respond(502, {"error": "Non-JSON response from Street Manager", "raw": raw[:500]})
+                self._respond(502, {"error": "Non-JSON response from Street Manager"})
                 return
 
             items = []
@@ -142,7 +183,8 @@ class handler(BaseHTTPRequestHandler):
             self._respond(200, {"permits": permits, "count": len(permits)})
 
         except Exception as e:
-            self._respond(400, {"error": str(e), "type": type(e).__name__})
+            # Do not leak internal error details to the caller
+            self._respond(400, {"error": "Request failed", "type": type(e).__name__})
 
     def _respond(self, code: int, payload: dict):
         data = json.dumps(payload).encode("utf-8")

@@ -31,12 +31,32 @@ function pick(row: Record<string, string>, keys: string[]): string {
   return "";
 }
 
+function monthIndex(name: string): number | null {
+  const m = name.toLowerCase().slice(0, 3);
+  const map: Record<string, number> = {
+    jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+    jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
+  };
+  return map[m] ?? null;
+}
+
 function parseDate(s: string): string {
   if (!s) return "";
   const t = s.trim();
+  if (!t) return "";
   if (/^\d{4}-\d{2}-\d{2}/.test(t)) return t.slice(0, 10);
-  const m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  const dmy = t.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+  if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
+  const dmyName = t.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/);
+  if (dmyName) {
+    const month = monthIndex(dmyName[2]);
+    if (month !== null) return `${dmyName[3]}-${String(month).padStart(2, "0")}-${dmyName[1].padStart(2, "0")}`;
+  }
+  const mdyName = t.match(/^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/);
+  if (mdyName) {
+    const month = monthIndex(mdyName[1]);
+    if (month !== null) return `${mdyName[3]}-${String(month).padStart(2, "0")}-${mdyName[2].padStart(2, "0")}`;
+  }
   return "";
 }
 
@@ -51,9 +71,12 @@ export function parsePermitsCSV(content: string): Permit[] {
     const row: Record<string, string> = {};
     headers.forEach((h, idx) => (row[h] = vals[idx] ?? ""));
 
-    const rc = Number(pick(row, ["roadcategory", "roadcat", "rc"]));
-    const east = Number(pick(row, ["eastings", "easting", "x"]));
-    const north = Number(pick(row, ["northings", "northing", "y"]));
+    const rcRaw = pick(row, ["roadcategory", "roadcat", "rc"]);
+    const rc = rcRaw === "" ? NaN : Number(rcRaw);
+    const eastRaw = pick(row, ["eastings", "easting", "x"]);
+    const east = eastRaw === "" ? NaN : Number(eastRaw);
+    const northRaw = pick(row, ["northings", "northing", "y"]);
+    const north = northRaw === "" ? NaN : Number(northRaw);
 
     permits.push({
       permit_reference: pick(row, ["permitreferencenumber", "permitnumber", "permitid", "permitreference", "permitref"]),
@@ -345,9 +368,12 @@ A55-CB1-8402,545352,258422,8401427,2026-12-12,,IN_PROGRESS,Crew on site
 A55-CB1-8404,545105,258155,8401429,2026-12-15,,REPORTED,Initial survey`;
 
 export function normalizePermitFromApi(raw: Record<string, unknown>): Permit {
-  const rc = Number(raw.road_category);
-  const east = Number(raw.eastings);
-  const north = Number(raw.northings);
+  const rcVal = raw.road_category;
+  const rc = rcVal === "" || rcVal === null || rcVal === undefined ? NaN : Number(rcVal);
+  const eastVal = raw.eastings;
+  const east = eastVal === "" || eastVal === null || eastVal === undefined ? NaN : Number(eastVal);
+  const northVal = raw.northings;
+  const north = northVal === "" || northVal === null || northVal === undefined ? NaN : Number(northVal);
   return {
     permit_reference: String(raw.permit_reference ?? "").trim(),
     usrn: String(raw.usrn ?? "").trim(),

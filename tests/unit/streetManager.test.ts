@@ -202,6 +202,33 @@ describe("parsePermitsCSV", () => {
     expect(result[0].road_category).toBe(2);
     expect(result[0].eastings).toBe(545200);
   });
+
+  it("blank road_category defaults to 3, not 0", () => {
+    const csv = "Permit Reference Number,Road Category,Proposed End Date\nTSR-BLANK,,2026-12-18";
+    const result = parsePermitsCSV(csv);
+    expect(result).toHaveLength(1);
+    expect(result[0].road_category).toBe(3);
+  });
+
+  it("explicit Cat 0 stays Cat 0 (not defaulted)", () => {
+    const csv = "Permit Reference Number,Road Category,Proposed End Date\nTSR-CAT0,0,2026-12-18";
+    const result = parsePermitsCSV(csv);
+    expect(result[0].road_category).toBe(0);
+  });
+
+  it("parses 'DD Mon YYYY' dates", () => {
+    const csv = "Permit Reference Number,Proposed Start Date,Proposed End Date\nTSR-1,1 Dec 2026,15 Dec 2026";
+    const result = parsePermitsCSV(csv);
+    expect(result[0].proposed_start_date).toBe("2026-12-01");
+    expect(result[0].proposed_end_date).toBe("2026-12-15");
+  });
+
+  it("parses 'Mon DD, YYYY' dates", () => {
+    const csv = "Permit Reference Number,Proposed Start Date,Proposed End Date\nTSR-1,Dec 1, 2026,Dec 15, 2026";
+    const result = parsePermitsCSV(csv);
+    expect(result[0].proposed_start_date).toBe("2026-12-01");
+    expect(result[0].proposed_end_date).toBe("2026-12-15");
+  });
 });
 
 describe("normalizePermitFromApi", () => {

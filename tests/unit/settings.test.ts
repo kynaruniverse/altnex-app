@@ -12,7 +12,7 @@ describe("buildSetupLink", () => {
     expect(link).toContain("ws=abc123");
     expect(link).toContain("url=https%3A%2F%2Fexample.supabase.co");
     expect(link).toContain("key=eyJ...");
-    expect(link.startsWith("https://altnex-app.vercel.app/settings?")).toBe(true);
+    expect(link.startsWith("https://altnex-app.vercel.app/settings#")).toBe(true);
   });
 
   it("omits empty params", () => {
@@ -34,7 +34,7 @@ describe("buildSetupLink", () => {
       supabaseAnonKey: "",
       baseUrl: "https://x.com/",
     });
-    expect(link.startsWith("https://x.com/settings?")).toBe(true);
+    expect(link.startsWith("https://x.com/settings#")).toBe(true);
     expect(link).not.toContain("x.com//settings");
   });
 });

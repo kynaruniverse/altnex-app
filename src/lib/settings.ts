@@ -77,7 +77,7 @@ export function buildSetupLink(opts: SetupLinkInputs): string {
   if (opts.workspaceId.trim()) params.set("ws", opts.workspaceId.trim());
   if (opts.supabaseUrl.trim()) params.set("url", opts.supabaseUrl.trim());
   if (opts.supabaseAnonKey.trim()) params.set("key", opts.supabaseAnonKey.trim());
-  return `${base.replace(/\/$/, "")}/settings?${params.toString()}`;
+  return `${base.replace(/\/$/, "")}/settings#${params.toString()}`;
 }
 
 export interface ParsedSetup {
@@ -88,7 +88,7 @@ export interface ParsedSetup {
 
 export function parseSetupParams(search: string): ParsedSetup {
   if (!search) return {};
-  const trimmed = search.startsWith("?") ? search.slice(1) : search;
+  const trimmed = search.startsWith("?") || search.startsWith("#") ? search.slice(1) : search;
   const params = new URLSearchParams(trimmed);
   const out: ParsedSetup = {};
   const ws = params.get("ws");

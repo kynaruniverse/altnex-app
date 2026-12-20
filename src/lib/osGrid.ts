@@ -77,3 +77,11 @@ export function arrayBufferToBase64(buffer: ArrayBuffer): string {
   }
   return btoa(binary);
 }
+
+export function detectAndConvertCoords(x: number, y: number): [number, number] {
+  // GeoJSON WGS84 uses [lon, lat] with |lon|<=180 and |lat|<=90.
+  // OS Grid uses [easting, northing] with easting 0-700000 and northing 0-1300000.
+  const looksLikeWGS84 = Math.abs(x) <= 180 && Math.abs(y) <= 90;
+  if (looksLikeWGS84) return [y, x];
+  return osGridToLatLon(x, y);
+}

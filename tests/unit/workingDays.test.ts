@@ -63,6 +63,23 @@ describe("workingDaysBetween", () => {
   it("returns 0 for same date", () => {
     expect(workingDaysBetween(parseDateOnly("2026-12-18"), parseDateOnly("2026-12-18"))).toBe(0);
   });
+
+  it("skips UK bank holidays (Christmas)", () => {
+    // 23 Dec 2026 (Wed) to 31 Dec 2026 (Thu)
+    // Working days: Thu 24 (1), Fri 25 CHRISTMAS (skip), Mon 28 BOXING DAY (skip),
+    // Tue 29 (2), Wed 30 (3), Thu 31 (4)
+    expect(workingDaysBetween(parseDateOnly("2026-12-23"), parseDateOnly("2026-12-31"))).toBe(4);
+  });
+});
+
+describe("addWorkingDays — bank holidays", () => {
+  it("5 working days from 22 Dec 2026 lands on 31 Dec (skipping Christmas + Boxing Day)", () => {
+    // Start 22 Dec 2026 (Tue). +1 = 23 (Wed), +2 = 24 (Thu), skip 25 (Fri Christmas),
+    // skip 26-27 (weekend), skip 28 (Mon Boxing Day), +3 = 29 (Tue), +4 = 30 (Wed), +5 = 31 (Thu)
+    const result = addWorkingDays(parseDateOnly("2026-12-22"), 5);
+    expect(result.getDate()).toBe(31);
+    expect(result.getMonth()).toBe(11); // December
+  });
 });
 
 describe("calendarDaysBetween", () => {

@@ -10,7 +10,7 @@ import { isRFS } from "@/lib/geojsonParser";
 import { generateClientEmail } from "@/lib/emailGenerator";
 import { parseDateOnly, todayDateOnly, calendarDaysBetween } from "@/lib/workingDays";
 import { saveThpSnapshot, loadStore } from "@/lib/store";
-import { osGridToLatLon } from "@/lib/osGrid";
+import { detectAndConvertCoords } from "@/lib/osGrid";
 
 function addDays(iso: string, days: number): string {
   const d = parseDateOnly(iso);
@@ -46,7 +46,7 @@ export default function Home() {
     const pct = targetTHP > 0 ? (completed / targetTHP) * 100 : 0;
     const paceReq = remaining > 0 ? Math.max(0, (targetTHP - completed) / remaining) : 0;
     const paceAct = elapsed > 0 ? completed / elapsed : 0;
-    const onTrack = completed >= targetTHP || paceReq <= paceAct;
+    const onTrack = completed >= targetTHP || elapsed === 0 || (remaining > 0 && paceReq <= paceAct);
     return {
       completed_thp: completed,
       target_thp: targetTHP,
@@ -117,7 +117,7 @@ export default function Home() {
       .map((f) => {
         const [e, n] = f.geometry!.coordinates;
         if (!Number.isFinite(e) || !Number.isFinite(n)) return null;
-        const [lat, lon] = osGridToLatLon(e, n);
+        const [lat, lon] = detectAndConvertCoords(e, n);
         return { id: f.premise_id || "", lat, lon, street: f.street_name || "", polygon: f.polygon_id || "" };
       })
       .filter((p): p is NonNullable<typeof p> => p !== null)
@@ -127,24 +127,27 @@ export default function Home() {
 
   useEffect(() => {
     if (!thpSnapshotData) return;
-    const existing = loadStore().thp;
-    saveThpSnapshot({
-      completed_thp: metrics.completed_thp,
-      target_thp: metrics.target_thp,
-      percent_complete: metrics.percent_complete,
-      sprint_days: metrics.sprint_days,
-      days_elapsed: metrics.days_elapsed,
-      days_remaining: metrics.days_remaining,
-      pace_required: metrics.pace_required,
-      pace_actual: metrics.pace_actual,
-      on_track: metrics.on_track,
-      sprint_start: sprintStart,
-      streets: thpSnapshotData.streets,
-      polygons: thpSnapshotData.polygons,
-      premises: thpSnapshotData.premises,
-      total_spend_gbp: existing?.total_spend_gbp,
-      last_updated: new Date().toISOString(),
-    });
+    const timeout = setTimeout(() => {
+      const existing = loadStore().thp;
+      saveThpSnapshot({
+        completed_thp: metrics.completed_thp,
+        target_thp: metrics.target_thp,
+        percent_complete: metrics.percent_complete,
+        sprint_days: metrics.sprint_days,
+        days_elapsed: metrics.days_elapsed,
+        days_remaining: metrics.days_remaining,
+        pace_required: metrics.pace_required,
+        pace_actual: metrics.pace_actual,
+        on_track: metrics.on_track,
+        sprint_start: sprintStart,
+        streets: thpSnapshotData.streets,
+        polygons: thpSnapshotData.polygons,
+        premises: thpSnapshotData.premises,
+        total_spend_gbp: existing?.total_spend_gbp,
+        last_updated: new Date().toISOString(),
+      });
+    }, 800);
+    return () => clearTimeout(timeout);
   }, [thpSnapshotData, metrics, sprintStart]);
 
   async function copyEmail() {

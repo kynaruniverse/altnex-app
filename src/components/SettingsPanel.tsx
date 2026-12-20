@@ -14,7 +14,7 @@ import { testSupabaseConnection } from "@/lib/supabaseSync";
 import { syncStoreFromSupabase } from "@/lib/store";
 
 export default function SettingsPanel() {
-  const [settings, setSettings] = useState<AltnexSettings>(() => loadSettings());
+  const [settings, setSettings] = useState<AltnexSettings>(DEFAULT_SETTINGS);
   const [savedMsg, setSavedMsg] = useState("");
   const [supabaseTest, setSupabaseTest] = useState("");
   const [smTest, setSmTest] = useState("");
@@ -23,20 +23,21 @@ export default function SettingsPanel() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const parsed = parseSetupParams(window.location.search);
-    if (!parsed.workspaceId && !parsed.supabaseUrl && !parsed.supabaseAnonKey) return;
-
-    const current = loadSettings();
-    const merged: AltnexSettings = {
-      ...current,
-      workspaceId: parsed.workspaceId ?? current.workspaceId,
-      supabaseUrl: parsed.supabaseUrl ?? current.supabaseUrl,
-      supabaseAnonKey: parsed.supabaseAnonKey ?? current.supabaseAnonKey,
-    };
-    setSettings(merged);
-    saveSettings(merged);
-    setSavedMsg("Setup link loaded ✓. You're connected");
-    window.history.replaceState({}, "", window.location.pathname);
+    const saved = loadSettings();
+    setSettings(saved);
+    const parsed = parseSetupParams(window.location.hash || window.location.search);
+    if (parsed.workspaceId || parsed.supabaseUrl || parsed.supabaseAnonKey) {
+      const merged: AltnexSettings = {
+        ...saved,
+        workspaceId: parsed.workspaceId ?? saved.workspaceId,
+        supabaseUrl: parsed.supabaseUrl ?? saved.supabaseUrl,
+        supabaseAnonKey: parsed.supabaseAnonKey ?? saved.supabaseAnonKey,
+      };
+      setSettings(merged);
+      saveSettings(merged);
+      setSavedMsg("Setup link loaded ✓. You're connected");
+      window.history.replaceState({}, "", window.location.pathname);
+    }
   }, []);
 
   function update<K extends keyof AltnexSettings>(key: K, value: AltnexSettings[K]) {
@@ -193,7 +194,7 @@ export default function SettingsPanel() {
         </div>
         {canCopyLink && (
           <p className="text-xs text-neutral-500">
-            Setup link contains your workspace key. send over WhatsApp or a DM, not a public channel.
+            Setup link contains your workspace key (in the URL fragment, which is never sent to a server). Send over WhatsApp or a DM, not a public channel.
           </p>
         )}
         {supabaseTest && <div className="text-xs text-neutral-300 bg-neutral-800 rounded px-2 py-1.5">{supabaseTest}</div>}
@@ -225,7 +226,7 @@ export default function SettingsPanel() {
             />
           </div>
           <div>
-            <label className="text-xs text-neutral-400 block mb-1">Base URL (optional override; defaults to DfT sandbox)</label>
+            <label className="text-xs text-neutral-400 block mb-1">Base URL (required for live fetch; DfT sandbox or production host)</label>
             <input
               value={settings.streetManagerBaseUrl}
               onChange={(e) => update("streetManagerBaseUrl", e.target.value)}

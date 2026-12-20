@@ -81,8 +81,15 @@ describe("isRFS", () => {
   });
   it("true for 'Ready For Service'", () => expect(isRFS(mk("Ready For Service"))).toBe(true));
   it("true for 'RFS'", () => expect(isRFS(mk("RFS"))).toBe(true));
+  it("true for 'RFS Complete'", () => expect(isRFS(mk("RFS Complete"))).toBe(true));
   it("false for 'Design'", () => expect(isRFS(mk("Design"))).toBe(false));
   it("false for empty", () => expect(isRFS(mk(""))).toBe(false));
+  it("false for 'Not Ready For Service'", () => expect(isRFS(mk("Not Ready For Service"))).toBe(false));
+  it("false for 'Not RFS'", () => expect(isRFS(mk("Not RFS"))).toBe(false));
+  it("false for 'Pre-RFS'", () => expect(isRFS(mk("Pre-RFS"))).toBe(false));
+  it("false for 'Awaiting RFS'", () => expect(isRFS(mk("Awaiting RFS"))).toBe(false));
+  it("false for 'Pending RFS'", () => expect(isRFS(mk("Pending RFS"))).toBe(false));
+  it("false for 'Ready for survey'", () => expect(isRFS(mk("Ready for survey"))).toBe(false));
 });
 
 describe("samplePremises", () => {

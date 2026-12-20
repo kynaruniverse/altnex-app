@@ -40,12 +40,33 @@ export default function CopilotChat({ store }: { store: StoreSchema }) {
     const settings = loadSettings();
     if (settings.llmProvider !== "none" && settings.llmApiKey.trim()) {
       try {
+        const sanitizedStore = {
+          ...store,
+          thp: store.thp
+            ? {
+                completed_thp: store.thp.completed_thp,
+                target_thp: store.thp.target_thp,
+                percent_complete: store.thp.percent_complete,
+                sprint_days: store.thp.sprint_days,
+                days_elapsed: store.thp.days_elapsed,
+                days_remaining: store.thp.days_remaining,
+                pace_required: store.thp.pace_required,
+                pace_actual: store.thp.pace_actual,
+                on_track: store.thp.on_track,
+                sprint_start: store.thp.sprint_start,
+                streets: store.thp.streets,
+                polygons: store.thp.polygons,
+                total_spend_gbp: store.thp.total_spend_gbp,
+                last_updated: store.thp.last_updated,
+              }
+            : null,
+        };
         const res = await fetch("/api/copilot", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             query: trimmed,
-            store,
+            store: sanitizedStore,
             provider: settings.llmProvider,
             api_key: settings.llmApiKey,
             model: settings.llmModel || undefined,

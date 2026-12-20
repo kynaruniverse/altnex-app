@@ -1,4 +1,43 @@
-/** UK working-day helpers. Excludes weekends; does NOT account for bank holidays. Add a list if needed. */
+/** UK working-day helpers. Excludes weekends and UK bank holidays. */
+
+const UK_BANK_HOLIDAYS = new Set < string > ([
+  // 2026
+  "2026-01-01",
+  "2026-04-03",
+  "2026-04-06",
+  "2026-05-04",
+  "2026-05-25",
+  "2026-08-31",
+  "2026-12-25",
+  "2026-12-28",
+  // 2027
+  "2027-01-01",
+  "2027-03-26",
+  "2027-03-29",
+  "2027-05-03",
+  "2027-05-31",
+  "2027-08-30",
+  "2027-12-27",
+  "2027-12-28",
+]);
+
+function isoDateLocal(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function isWorkingDayLocal(d: Date): boolean {
+  const dow = d.getDay();
+  if (dow === 0 || dow === 6) return false;
+  return !UK_BANK_HOLIDAYS.has(isoDateLocal(d));
+}
+
+function isWorkingDayUTC(utcMs: number): boolean {
+  const d = new Date(utcMs);
+  const dow = d.getUTCDay();
+  if (dow === 0 || dow === 6) return false;
+  const iso = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+  return !UK_BANK_HOLIDAYS.has(iso);
+}
 
 export function parseDateOnly(iso: string): Date {
   const [y, m, d] = iso.split("-").map(Number);
@@ -16,8 +55,7 @@ export function addWorkingDays(date: Date, days: number): Date {
   const abs = Math.abs(days);
   while (added < abs) {
     d.setDate(d.getDate() + sign);
-    const dow = d.getDay();
-    if (dow !== 0 && dow !== 6) added++;
+    if (isWorkingDayLocal(d)) added++;
   }
   return d;
 }
@@ -32,8 +70,7 @@ export function workingDaysBetween(start: Date, end: Date): number {
   let count = 0;
   while (cur < target) {
     cur += 86400000;
-    const dow = new Date(cur).getUTCDay();
-    if (dow !== 0 && dow !== 6) count++;
+    if (isWorkingDayUTC(cur)) count++;
   }
   return forward ? count : -count;
 }

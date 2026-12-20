@@ -76,9 +76,15 @@ export function parseFile(fileName: string, content: string): PremiseFeature[] {
   throw new Error("Unsupported format. Use .geojson, .json, .csv, or .txt");
 }
 
+const NEGATIVE_STATUS = /\b(not|no|pre|awaiting|pending)\b/;
+
 export function isRFS(f: PremiseFeature): boolean {
-  const s = (f.status || "").toLowerCase();
-  return s.includes("ready") || s.includes("rfs");
+  const s = (f.status || "").trim().toLowerCase();
+  if (!s) return false;
+  if (NEGATIVE_STATUS.test(s)) return false;
+  if (s.includes("ready for service")) return true;
+  if (/\brfs\b/.test(s)) return true;
+  return false;
 }
 
 export function samplePremises(): PremiseFeature[] {

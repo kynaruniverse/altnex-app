@@ -4,9 +4,15 @@ out/
 build/
 .DS_Store
 *.log
+.env
 .env*.local
 .vercel
 coverage/
 test-results/
 playwright-report/
 playwright/.cache/
+*.tsbuildinfo
+next-env.d.ts
+__pycache__/
+.venv/
+venv/
