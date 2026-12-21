@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Permit, A55Blockage, PermitRisk, BlockageRisk, SentinelAlert, RiskLevel,
 } from "@/types";
@@ -11,7 +11,6 @@ import {
 } from "@/lib/streetManager";
 import { loadSettings } from "@/lib/settings";
 import PageIntro from "./PageIntro";
-import { useEffect } from "react";
 import { savePermitsSnapshot } from "@/lib/store";
 
 export default function PermitSentinel() {
@@ -21,6 +20,8 @@ export default function PermitSentinel() {
   const [blockagesFile, setBlockagesFile] = useState("");
   const [error, setError] = useState("");
   const [filterRisk, setFilterRisk] = useState<RiskLevel | "ALL">("ALL");
+  const [hideClosed, setHideClosed] = useState(true);
+  const [search, setSearch] = useState("");
   const [smLoading, setSmLoading] = useState(false);
   const [smError, setSmError] = useState("");
   const [smMessage, setSmMessage] = useState("");
@@ -66,12 +67,25 @@ export default function PermitSentinel() {
     const order: Record<RiskLevel, number> = {
       CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3, SCHEDULED: 4, CLOSED: 5, IGNORE: 6,
     };
-    const sorted = [...permitRisks].sort((a, b) => {
+    let base = permitRisks;
+    if (filterRisk === "ALL" && hideClosed) {
+      base = base.filter((r) => r.risk_level !== "CLOSED" && r.risk_level !== "IGNORE");
+    }
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      base = base.filter(
+        (r) =>
+          r.permit.permit_reference.toLowerCase().includes(q) ||
+          (r.permit.street_name || "").toLowerCase().includes(q) ||
+          (r.permit.work_status || "").toLowerCase().includes(q)
+      );
+    }
+    const sorted = [...base].sort((a, b) => {
       const o = order[a.risk_level] - order[b.risk_level];
       return o !== 0 ? o : a.days_remaining - b.days_remaining;
     });
     return filterRisk === "ALL" ? sorted : sorted.filter((r) => r.risk_level === filterRisk);
-  }, [permitRisks, filterRisk]);
+  }, [permitRisks, filterRisk, hideClosed, search]);
 
   useEffect(() => {
     if (permits.length === 0 && blockages.length === 0) return;
@@ -104,8 +118,26 @@ export default function PermitSentinel() {
 
   async function handlePermitsFile(file: File) {
     setError("");
+    setSmError("");
+    setSmMessage("");
     try {
       const text = await file.text();
+      const firstLine = text.split(/\r?\n/)[0].toLowerCase();
+      if (firstLine.includes("section 74 reference")) {
+        throw new Error(
+          "This looks like a Section 74 export. Section 74 import isn't built yet — coming in the next push. For now, upload the Permits (PA) export."
+        );
+      }
+      if (firstLine.includes("fpn number")) {
+        throw new Error(
+          "This looks like an FPN (Fixed Penalty Notice) export. FPN import isn't built yet — coming in the next push."
+        );
+      }
+      if (firstLine.includes("non-compliance reference")) {
+        throw new Error(
+          "This looks like a Non-Compliance export. Non-compliance import isn't built yet — coming in the next push."
+        );
+      }
       const parsed = parsePermitsCSV(text);
       if (parsed.length === 0) throw new Error("No permits parsed. Check CSV headers.");
       setPermits(parsed);
@@ -187,6 +219,8 @@ export default function PermitSentinel() {
     setBlockagesFile("sample-blockages.csv");
     setToday(new Date());
     setError("");
+    setSmError("");
+    setSmMessage("");
   }
 
   function clearAll() {
@@ -298,7 +332,7 @@ export default function PermitSentinel() {
       {/* Summary */}
       {permits.length > 0 && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <SummaryCard label="Active Permits" value={summary.total.toString()} tone="neutral" />
+          <SummaryCard label="Total Permits" value={summary.total.toString()} tone="neutral" />
           <SummaryCard label="Critical (Overrun)" value={summary.critical.toString()} tone={summary.critical > 0 ? "red" : "neutral"} />
           <SummaryCard label="High Risk" value={summary.high.toString()} tone={summary.high > 0 ? "amber" : "neutral"} />
           <SummaryCard
@@ -327,10 +361,10 @@ export default function PermitSentinel() {
       {/* Permits table */}
       {permits.length > 0 && (
         <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
-          <div className="flex justify-between items-center mb-3">
+          <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
             <h2 className="font-semibold">Permits ({filteredRisks.length} / {permitRisks.length})</h2>
-            <div className="flex gap-1 text-xs">
-              {(["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW"] as const).map((f) => (
+            <div className="flex gap-1 text-xs flex-wrap">
+              {(["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW", "CLOSED"] as const).map((f) => (
                 <button key={f} onClick={() => setFilterRisk(f)}
                         className={`px-2 py-1 rounded ${filterRisk === f ? "bg-blue-600" : "bg-neutral-800 hover:bg-neutral-700"}`}>
                   {f}
@@ -338,6 +372,23 @@ export default function PermitSentinel() {
               ))}
             </div>
           </div>
+          {filterRisk === "ALL" && (
+            <div className="flex gap-2 mb-3">
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search reference, street, status..."
+                className="flex-1 min-w-0 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+              />
+              <button
+                onClick={() => setHideClosed(!hideClosed)}
+                className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 px-2 py-1.5 rounded text-xs whitespace-nowrap"
+              >
+                {hideClosed ? "Show closed" : "Hide closed"}
+              </button>
+            </div>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="text-neutral-400 border-b border-neutral-800">
@@ -360,7 +411,7 @@ export default function PermitSentinel() {
                     <td className="py-2 text-neutral-400">{pr.permit.work_status}</td>
                     <td className="py-2 text-right">{pr.permit.proposed_end_date || "-"}</td>
                     <td className={`py-2 text-right ${pr.days_remaining < 0 ? "text-red-400 font-bold" : pr.days_remaining <= 3 ? "text-amber-400" : ""}`}>
-                      {pr.days_remaining < 0 ? `${pr.days_remaining}` : `${pr.days_remaining}`}
+                      {pr.risk_level === "IGNORE" ? "—" : pr.days_remaining}
                     </td>
                     <td className="py-2 text-right text-neutral-400">£{pr.daily_charge.toLocaleString()}</td>
                     <td className={`py-2 text-right ${pr.current_exposure > 0 ? "text-red-400 font-medium" : "text-neutral-500"}`}>
@@ -427,7 +478,7 @@ export default function PermitSentinel() {
       )}
 
       <div className="text-xs text-neutral-600 text-center pt-4">
-        Live DfT Street Manager Open Data API integration pending partner key. CSV import path is fully functional in the meantime.
+        CSV import works offline. Live DfT fetch available when credentials are saved in Settings.
       </div>
     </div>
   );
