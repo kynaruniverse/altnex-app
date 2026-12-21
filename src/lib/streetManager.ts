@@ -60,6 +60,20 @@ function parseDate(s: string): string {
   return "";
 }
 
+function parseWorksLocationCoordinates(raw: string): { eastings?: number; northings?: number } {
+  if (!raw) return {};
+  const colonIdx = raw.indexOf(":");
+  if (colonIdx === -1) return {};
+  const coordsPart = raw.slice(colonIdx + 1).trim();
+  const parts = coordsPart.split(",").map((s) => Number(s.trim()));
+  if (parts.length < 2) return {};
+  const e = parts[0];
+  const n = parts[1];
+  if (!Number.isFinite(e) || !Number.isFinite(n)) return {};
+  if (e === 0 || n === 0) return {};
+  return { eastings: e, northings: n };
+}
+
 export function parsePermitsCSV(content: string): Permit[] {
   const lines = content.trim().split(/\r?\n/);
   if (lines.length < 2) return [];
@@ -74,15 +88,20 @@ export function parsePermitsCSV(content: string): Permit[] {
     const rcRaw = pick(row, ["roadcategory", "roadcat", "rc"]);
     const rc = rcRaw === "" ? NaN : Number(rcRaw);
     const eastRaw = pick(row, ["eastings", "easting", "x"]);
-    const east = eastRaw === "" ? NaN : Number(eastRaw);
     const northRaw = pick(row, ["northings", "northing", "y"]);
-    const north = northRaw === "" ? NaN : Number(northRaw);
+    const explicitCoords = {
+      eastings: eastRaw === "" ? undefined : Number(eastRaw),
+      northings: northRaw === "" ? undefined : Number(northRaw),
+    };
+    const parsedCoords = parseWorksLocationCoordinates(pick(row, ["workslocationcoordinates"]));
+    const east = explicitCoords.eastings ?? parsedCoords.eastings ?? NaN;
+    const north = explicitCoords.northings ?? parsedCoords.northings ?? NaN;
 
     permits.push({
       permit_reference: pick(row, ["permitreferencenumber", "permitnumber", "permitid", "permitreference", "permitref"]),
       usrn: pick(row, ["usrn"]),
       highway_authority: pick(row, ["highwayauthority", "authority", "ha"]),
-      street_name: pick(row, ["streetname", "street"]),
+      street_name: pick(row, ["streetname", "street", "roadstreet"]),
       road_category: ([0, 1, 2, 3, 4].includes(rc) ? rc : 3) as Permit["road_category"],
       traffic_management_type: pick(row, ["trafficmanagementtype", "tmtype", "trafficmanagement"]),
       proposed_start_date: parseDate(pick(row, ["proposedstartdate", "startdate", "start"])),
