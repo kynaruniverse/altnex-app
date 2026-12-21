@@ -22,6 +22,71 @@ function splitCSVLine(line: string): string[] {
   return out.map((v) => v.trim());
 }
 
+function parseCSV(content: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cur = "";
+  let inQ = false;
+  let i = content.charCodeAt(0) === 0xFEFF ? 1 : 0;
+  const len = content.length;
+
+  while (i < len) {
+    const ch = content[i];
+    if (inQ) {
+      if (ch === '"') {
+        if (content[i + 1] === '"') {
+          cur += '"';
+          i += 2;
+        } else {
+          inQ = false;
+          i++;
+        }
+      } else {
+        cur += ch;
+        i++;
+      }
+    } else {
+      if (ch === '"') {
+        inQ = true;
+        i++;
+      } else if (ch === ",") {
+        row.push(cur);
+        cur = "";
+        i++;
+      } else if (ch === "\n") {
+        row.push(cur);
+        cur = "";
+        if (row.length > 1 || (row.length === 1 && row[0] !== "")) {
+          rows.push(row);
+        }
+        row = [];
+        i++;
+      } else if (ch === "\r") {
+        row.push(cur);
+        cur = "";
+        if (row.length > 1 || (row.length === 1 && row[0] !== "")) {
+          rows.push(row);
+        }
+        row = [];
+        if (content[i + 1] === "\n") i += 2;
+        else i++;
+      } else {
+        cur += ch;
+        i++;
+      }
+    }
+  }
+
+  if (cur !== "" || row.length > 0) {
+    row.push(cur);
+    if (row.length > 1 || (row.length === 1 && row[0] !== "")) {
+      rows.push(row);
+    }
+  }
+
+  return rows;
+}
+
 function normalizeHeaders(headers: string[]): string[] {
   return headers.map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ""));
 }
@@ -75,13 +140,13 @@ function parseWorksLocationCoordinates(raw: string): { eastings?: number; northi
 }
 
 export function parsePermitsCSV(content: string): Permit[] {
-  const lines = content.trim().split(/\r?\n/);
-  if (lines.length < 2) return [];
-  const headers = normalizeHeaders(splitCSVLine(lines[0]));
+  const rows = parseCSV(content);
+  if (rows.length < 2) return [];
+  const headers = normalizeHeaders(rows[0]);
   const permits: Permit[] = [];
-  for (let i = 1; i < lines.length; i++) {
-    if (!lines[i].trim()) continue;
-    const vals = splitCSVLine(lines[i]);
+  for (let i = 1; i < rows.length; i++) {
+    const vals = rows[i];
+    if (vals.every((v) => !v || !v.trim())) continue;
     const row: Record<string, string> = {};
     headers.forEach((h, idx) => (row[h] = vals[idx] ?? ""));
 
@@ -116,13 +181,13 @@ export function parsePermitsCSV(content: string): Permit[] {
 }
 
 export function parseBlockagesCSV(content: string): A55Blockage[] {
-  const lines = content.trim().split(/\r?\n/);
-  if (lines.length < 2) return [];
-  const headers = normalizeHeaders(splitCSVLine(lines[0]));
+  const rows = parseCSV(content);
+  if (rows.length < 2) return [];
+  const headers = normalizeHeaders(rows[0]);
   const blockages: A55Blockage[] = [];
-  for (let i = 1; i < lines.length; i++) {
-    if (!lines[i].trim()) continue;
-    const vals = splitCSVLine(lines[i]);
+  for (let i = 1; i < rows.length; i++) {
+    const vals = rows[i];
+    if (vals.every((v) => !v || !v.trim())) continue;
     const row: Record<string, string> = {};
     headers.forEach((h, idx) => (row[h] = vals[idx] ?? ""));
 

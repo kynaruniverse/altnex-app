@@ -229,6 +229,28 @@ describe("parsePermitsCSV", () => {
     expect(result[0].proposed_start_date).toBe("2026-12-01");
     expect(result[0].proposed_end_date).toBe("2026-12-15");
   });
+it("handles embedded newlines inside quoted fields", () => {
+  const csv = [
+    "Permit Reference Number,Road/Street,Permit conditions,Work Status",
+    '"TSR-NL-1","MAIN STREET","NCT01a\nNCT01b\nNCT11a","Works completed"',
+    '"TSR-NL-2","SECOND ST","NCT01a\nNCT02a","Works cancelled"',
+  ].join("\n");
+  const result = parsePermitsCSV(csv);
+  expect(result).toHaveLength(2);
+  expect(result[0].permit_reference).toBe("TSR-NL-1");
+  expect(result[0].street_name).toBe("MAIN STREET");
+  expect(result[1].permit_reference).toBe("TSR-NL-2");
+});
+
+  it("handles escaped quotes inside quoted fields", () => {
+    const csv = [
+      "Permit Reference Number,Road/Street,Permit conditions,Work Status",
+      '"TSR-Q","MAIN STREET","He said ""hello"" twice","Works completed"',
+    ].join("\n");
+    const result = parsePermitsCSV(csv);
+    expect(result).toHaveLength(1);
+    expect(result[0].permit_reference).toBe("TSR-Q");
+  });  
 });
 
 describe("normalizePermitFromApi", () => {
