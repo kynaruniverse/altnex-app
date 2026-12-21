@@ -26,7 +26,7 @@ test.describe("ALTNEX smoke tests", () => {
   test("permit sentinel: Load Sample populates 4 permits and 3 blockages", async ({ page }) => {
     await page.goto("/permit-sentinel");
     await page.getByRole("button", { name: /Load Sample/i }).click();
-    await expect(page.locator("text=Active Permits")).toBeVisible();
+    await expect(page.locator("text=Total Permits")).toBeVisible();
     await expect(page.locator("table tbody tr")).toHaveCount(4);
     await expect(page.locator("text=Permits (4 / 4)")).toBeVisible();
     await expect(page.locator("text=A55 Blockages (3)")).toBeVisible();
