@@ -73,11 +73,16 @@ export interface PermitsSnapshot {
     message: string;
     related_ref: string;
   }>;
-  blockages_overdue_a55b: number;
-  blockages_due_soon_a55b: number;
-  total_blockages: number;
-  last_updated: string;
-}
+    blockages_overdue_a55b: number;
+    blockages_due_soon_a55b: number;
+    total_blockages: number;
+    s74_count?: number;
+    s74_final_gbp?: number;
+    s74_draft_gbp?: number;
+    fpn_count?: number;
+    nc_count?: number;
+    last_updated: string;
+  }
 
 export interface StoreSchema {
   thp: ThpSnapshot | null;

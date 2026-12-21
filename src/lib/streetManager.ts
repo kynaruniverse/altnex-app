@@ -1,5 +1,6 @@
 import {
   Permit, A55Blockage, PermitRisk, BlockageRisk, SentinelAlert, RiskLevel,
+  Section74Charge, FpnFine, NonComplianceRecord,
 } from "@/types";
 import { addWorkingDays, workingDaysBetween, calendarDaysBetween, parseDateOnly, todayDateOnly } from "./workingDays";
 
@@ -254,7 +255,7 @@ export function evaluatePermit(permit: Permit, today: Date = new Date()): Permit
       current_exposure: 0, days_of_exposure: 0,
       recommendation: daysRemaining <= 3
         ? "Permit starts soon: confirm resources ready."
-        : "Scheduled. no immediate action.",
+        : "Scheduled. No immediate action.",
     };
   }
 
@@ -262,7 +263,7 @@ export function evaluatePermit(permit: Permit, today: Date = new Date()): Permit
     return {
       permit, risk_level: "CLOSED", days_remaining: daysRemaining, daily_charge: rate,
       current_exposure: 0, days_of_exposure: 0,
-      recommendation: "Completed. verify actual completion date on Street Manager if overrun was suspected.",
+      recommendation: "Completed. Verify actual completion date on Street Manager if overrun was suspected.",
     };
   }
 
@@ -360,9 +361,9 @@ export function evaluateBlockage(
   } else if (worstRisk === "HIGH") {
     recommendation = `Blockage linked to permit expiring soon. Confirm repair schedule.`;
   } else if (blockage.status === "REPAIRED" && !blockage.repair_completed_date) {
-    recommendation = "Marked repaired. add repair completion date to track A55b window.";
+    recommendation = "Marked repaired. Add repair completion date to track A55b window.";
   } else if (blockage.status === "REPORTED") {
-    recommendation = "Reported. awaiting repair scheduling.";
+    recommendation = "Reported. Awaiting repair scheduling.";
   } else if (blockage.status === "IN_PROGRESS") {
     recommendation = "Repair in progress.";
   }
@@ -478,3 +479,145 @@ export function normalizePermitFromApi(raw: Record<string, unknown>): Permit {
     northings: Number.isFinite(north) && north > 0 ? north : undefined,
   };
 }
+
+/* ---------- Compliance parsers (S74 / FPN / Non-compliance) ---------- */
+
+function parseCurrency(raw: string): number | undefined {
+  if (!raw) return undefined;
+  const cleaned = raw.replace(/[£,\s]/g, "").replace(/[^0-9.\-]/g, "");
+  if (!cleaned) return undefined;
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+function parseIntSafe(raw: string): number | undefined {
+  if (!raw) return undefined;
+  const cleaned = raw.replace(/[^0-9\-]/g, "");
+  if (!cleaned) return undefined;
+  const n = parseInt(cleaned, 10);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+function parseYesNo(raw: string): boolean {
+  const v = (raw || "").trim().toLowerCase();
+  return v === "yes" || v === "y" || v === "true" || v === "1";
+}
+
+export function parseS74CSV(content: string): Section74Charge[] {
+  const rows = parseCSV(content);
+  if (rows.length < 2) return [];
+  const headers = normalizeHeaders(rows[0]);
+  const charges: Section74Charge[] = [];
+  for (let i = 1; i < rows.length; i++) {
+    const vals = rows[i];
+    if (vals.every((v) => !v || !v.trim())) continue;
+    const row: Record<string, string> = {};
+    headers.forEach((h, idx) => (row[h] = vals[idx] ?? ""));
+
+    const s74_ref = pick(row, ["section74referencenumber", "section74reference"]);
+    if (!s74_ref) continue;
+
+    const rcRaw = pick(row, ["roadcategory"]);
+    const rc = rcRaw === "" ? NaN : Number(rcRaw);
+
+    charges.push({
+      works_reference: pick(row, ["worksreferencenumber"]),
+      permit_reference: pick(row, ["permitreferencenumber"]),
+      s74_reference: s74_ref,
+      promoter: pick(row, ["promoter"]),
+      highway_authority: pick(row, ["highwayauthority"]),
+      road_street: pick(row, ["roadstreet"]),
+      town: pick(row, ["town"]) || undefined,
+      area: pick(row, ["area"]) || undefined,
+      road_category: [0, 1, 2, 3, 4].includes(rc) ? rc : 3,
+      traffic_sensitive: parseYesNo(pick(row, ["trafficsensitive"])),
+      inspection_date: parseDate(pick(row, ["inspectiondate"])) || undefined,
+      reasonable_period_end_date: parseDate(pick(row, ["reasonableperiodenddate"])) || undefined,
+      status: pick(row, ["status"]),
+      final_agreed_amount: parseCurrency(pick(row, ["finalagreedamount"])),
+      final_days_overrun: parseIntSafe(pick(row, ["finalnumberdaysofoverrun"])),
+      draft_invoice_amount: parseCurrency(pick(row, ["draftinvoiceamount"])),
+      draft_days_overrun: parseIntSafe(pick(row, ["draftnumberdaysofoverrun"])),
+        final_invoice_issue_date: parseDate(pick(row, ["finalinvoiceissuedate"])) || undefined,
+        final_invoice_reference: pick(row, ["finalinvoicereference"]) || undefined,
+        warning_date_created: parseDate(pick(row, ["warningdatecreated"])) || undefined,
+        usrn: pick(row, ["usrn"]) || undefined,
+      });
+  }
+  return charges;
+}
+
+export function parseFpnCSV(content: string): FpnFine[] {
+  const rows = parseCSV(content);
+  if (rows.length < 2) return [];
+  const headers = normalizeHeaders(rows[0]);
+  const fines: FpnFine[] = [];
+  for (let i = 1; i < rows.length; i++) {
+    const vals = rows[i];
+    if (vals.every((v) => !v || !v.trim())) continue;
+    const row: Record<string, string> = {};
+    headers.forEach((h, idx) => (row[h] = vals[idx] ?? ""));
+
+    const fpnNumber = pick(row, ["fpnnumber"]);
+    if (!fpnNumber) continue;
+
+    fines.push({
+      works_reference: pick(row, ["worksreferencenumber"]),
+      fpn_number: fpnNumber,
+      fpn_status: pick(row, ["fpnstatus"]),
+      offence_code: pick(row, ["offencecode"]),
+      offence_date: parseDate(pick(row, ["offencedate"])) || undefined,
+      offence_details: pick(row, ["offencedetails"]) || undefined,
+      issuing_authority: pick(row, ["issuingauthority"]),
+      issue_date_time: pick(row, ["issuedateandtime"]) || undefined,
+      works_promoter: pick(row, ["workspromoter"]),
+      road_street: pick(row, ["roadstreet"]) || undefined,
+      town: pick(row, ["town"]) || undefined,
+      usrn: pick(row, ["usrn"]) || undefined,
+      authorised_officer_name: pick(row, ["authorisedofficername"]) || undefined,
+    });
+  }
+  return fines;
+}
+
+export function parseNonComplianceCSV(content: string): NonComplianceRecord[] {
+  const rows = parseCSV(content);
+  if (rows.length < 2) return [];
+  const headers = normalizeHeaders(rows[0]);
+  const records: NonComplianceRecord[] = [];
+  for (let i = 1; i < rows.length; i++) {
+    const vals = rows[i];
+    if (vals.every((v) => !v || !v.trim())) continue;
+    const row: Record<string, string> = {};
+    headers.forEach((h, idx) => (row[h] = vals[idx] ?? ""));
+
+    const ref = pick(row, ["noncompliancereferencenumber", "noncompliancereference"]);
+    if (!ref) continue;
+
+    records.push({
+      non_compliance_reference: ref,
+      promoter: pick(row, ["promoter"]),
+      highway_authority: pick(row, ["highwayauthority"]),
+      created_date: parseDate(pick(row, ["createddate"])) || undefined,
+      no_of_inspections: parseIntSafe(pick(row, ["noofinspections"])) ?? 0,
+      non_compliance_status: pick(row, ["noncompliancestatus"]),
+      most_recent_inspection_type: pick(row, ["mostrecentinspectiontype"]) || undefined,
+      most_recent_inspection_outcome: pick(row, ["mostrecentinspectionoutcome"]) || undefined,
+      ha_response: pick(row, ["haresponse"]) || undefined,
+      promoter_response: pick(row, ["promoterresponse"]) || undefined,
+    });
+  }
+  return records;
+}
+
+/* ---------- Sample compliance data ---------- */
+
+export const SAMPLE_S74_CSV = `Works reference number,Permit reference number,Section 74 reference number,Warning date created,Promoter,Highway authority,Location types,Location description,Road/Street,Town,Area,Road category,Traffic sensitive,Inspection date,Reasonable period end date,Overrun warning reasons,Status,HA status changed date,Promoter response,Promoter status changed date,Promoter additional details,Draft invoice amount,Draft number days of overrun,Draft issued date,Draft invoice reference,Draft invoice additional details,Final agreed amount,Final number days of overrun,Final invoice issue date,Final invoice reference,Final additional details,USRN,Section 74 evidence,Workstream prefix
+SAMPLE-WR-1,SAMPLE-PERMIT-1,S74-SAMPLE-001,10-11-2026,SAMPLE PROMOTER LTD,ESSEX COUNTY COUNCIL,Section,Section 1,High Street,BRIGHTLINGSEA,ESS,4,No,05-11-2026,12-11-2026,Overrun,Resolved,20-11-2026,Agreed,20-11-2026,,1250.00,3,15-11-2026,DRAFT-001,,1250.00,2,25-11-2026,FINAL-001,,8401426,,305
+SAMPLE-WR-2,SAMPLE-PERMIT-2,S74-SAMPLE-002,15-11-2026,SAMPLE PROMOTER LTD,ESSEX COUNTY COUNCIL,Section,Section 2,Mill Road,CAMBRIDGE,CAM,2,Yes,20-11-2026,25-11-2026,Overrun,Warning issued,22-11-2026,,,,3000.00,2,25-11-2026,DRAFT-002,,,,,,,,,,,305`;
+
+export const SAMPLE_FPN_CSV = `Works reference number,FPN number,FPN status,Offence code,Offence date,Offence details,Authorised officer name,Officer contact details,Officer address,Representations contact,Representations contact address,Payment methods,Works promoter,Issuing authority,Issue date and time,Road/Street,Area,USRN,Attach photo evidence,Workstream prefix,Town,Status changed date
+SAMPLE-WR-1,FPN-SAMPLE-001,Issued,FPN001,10-11-2026,Works outside permitted hours,Officer Name,01234567890,1 Council Road,Reps Contact,Reps Address,Bank transfer,SAMPLE PROMOTER LTD,ESSEX COUNTY COUNCIL,15-11-2026 10:30,High Street,ESS,8401426,,305,BRIGHTLINGSEA,`;
+
+export const SAMPLE_NC_CSV = `Non-compliance reference number,Promoter,Highway Authority,Created date,No of inspections,Non-compliance status,HA response,HA response date,Promoter response,Promoter response date,Most recent inspection type,Most recent inspection outcome,Most recent inspection promoter response status,Most recent inspection HA response status
+NC-SAMPLE-001,SAMPLE PROMOTER LTD,ESSEX COUNTY COUNCIL,12-11-2026,2,Open,Reinstatement poor,15-11-2026,Pending review,,Follow-up,Failed,Pending,Open`;

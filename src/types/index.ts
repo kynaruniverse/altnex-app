@@ -139,3 +139,56 @@ export interface SentinelAlert {
   message: string;
   related_ref: string;
 }
+
+export interface Section74Charge {
+  works_reference: string;
+  permit_reference: string;
+  s74_reference: string;
+  promoter: string;
+  highway_authority: string;
+  road_street: string;
+  town?: string;
+  area?: string;
+  road_category: number;
+  traffic_sensitive: boolean;
+  inspection_date?: string;
+  reasonable_period_end_date?: string;
+  status: string;
+  final_agreed_amount?: number;
+  final_days_overrun?: number;
+  draft_invoice_amount?: number;
+  draft_days_overrun?: number;
+  final_invoice_issue_date?: string;
+  final_invoice_reference?: string;
+  warning_date_created?: string;
+  usrn?: string;
+}
+
+export interface FpnFine {
+  works_reference: string;
+  fpn_number: string;
+  fpn_status: string;
+  offence_code: string;
+  offence_date?: string;
+  offence_details?: string;
+  issuing_authority: string;
+  issue_date_time?: string;
+  works_promoter: string;
+  road_street?: string;
+  town?: string;
+  usrn?: string;
+  authorised_officer_name?: string;
+}
+
+export interface NonComplianceRecord {
+  non_compliance_reference: string;
+  promoter: string;
+  highway_authority: string;
+  created_date?: string;
+  no_of_inspections: number;
+  non_compliance_status: string;
+  most_recent_inspection_type?: string;
+  most_recent_inspection_outcome?: string;
+  ha_response?: string;
+  promoter_response?: string;
+}

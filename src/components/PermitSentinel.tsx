@@ -2,12 +2,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Permit, A55Blockage, PermitRisk, BlockageRisk, SentinelAlert, RiskLevel,
+  Section74Charge, FpnFine, NonComplianceRecord,
 } from "@/types";
 import {
   parsePermitsCSV, parseBlockagesCSV,
+  parseS74CSV, parseFpnCSV, parseNonComplianceCSV,
   evaluatePermit, evaluateBlockage, generateAlerts, permitsMissingEndDate,
   normalizePermitFromApi,
   SAMPLE_PERMITS_CSV, SAMPLE_BLOCKAGES_CSV,
+  SAMPLE_S74_CSV, SAMPLE_FPN_CSV, SAMPLE_NC_CSV,
 } from "@/lib/streetManager";
 import { loadSettings } from "@/lib/settings";
 import PageIntro from "./PageIntro";
@@ -16,8 +19,14 @@ import { savePermitsSnapshot } from "@/lib/store";
 export default function PermitSentinel() {
   const [permits, setPermits] = useState<Permit[]>([]);
   const [blockages, setBlockages] = useState<A55Blockage[]>([]);
+  const [s74Charges, setS74Charges] = useState<Section74Charge[]>([]);
+  const [fpnFines, setFpnFines] = useState<FpnFine[]>([]);
+  const [nonCompliance, setNonCompliance] = useState<NonComplianceRecord[]>([]);
   const [permitsFile, setPermitsFile] = useState("");
   const [blockagesFile, setBlockagesFile] = useState("");
+  const [s74File, setS74File] = useState("");
+  const [fpnFile, setFpnFile] = useState("");
+  const [ncFile, setNcFile] = useState("");
   const [error, setError] = useState("");
   const [filterRisk, setFilterRisk] = useState<RiskLevel | "ALL">("ALL");
   const [hideClosed, setHideClosed] = useState(true);
@@ -63,6 +72,26 @@ export default function PermitSentinel() {
     return { critical, high, exposure, dailyBurn, total: permits.length };
   }, [permitRisks]);
 
+  const s74TotalFinal = useMemo(
+    () => s74Charges.reduce((s, c) => s + (c.final_agreed_amount ?? 0), 0),
+    [s74Charges]
+  );
+  const s74TotalDraft = useMemo(
+    () =>
+      s74Charges
+        .filter((c) => c.final_agreed_amount === undefined)
+        .reduce((s, c) => s + (c.draft_invoice_amount ?? 0), 0),
+    [s74Charges]
+  );
+  const fpnOpenCount = useMemo(
+    () => fpnFines.filter((f) => !/paid|cancel|withdraw|resolved/i.test(f.fpn_status)).length,
+    [fpnFines]
+  );
+  const fpnPaidCount = useMemo(
+    () => fpnFines.filter((f) => /paid/i.test(f.fpn_status)).length,
+    [fpnFines]
+  );
+
   const filteredRisks = useMemo(() => {
     const order: Record<RiskLevel, number> = {
       CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3, SCHEDULED: 4, CLOSED: 5, IGNORE: 6,
@@ -88,7 +117,13 @@ export default function PermitSentinel() {
   }, [permitRisks, filterRisk, hideClosed, search]);
 
   useEffect(() => {
-    if (permits.length === 0 && blockages.length === 0) return;
+    if (
+      permits.length === 0 &&
+      blockages.length === 0 &&
+      s74Charges.length === 0 &&
+      fpnFines.length === 0 &&
+      nonCompliance.length === 0
+    ) return;
     const counts = { critical: 0, high: 0, medium: 0, low: 0 };
     permitRisks.forEach((pr) => {
       const key = pr.risk_level.toLowerCase() as keyof typeof counts;
@@ -112,34 +147,49 @@ export default function PermitSentinel() {
       blockages_overdue_a55b: blockageRisks.filter((b) => b.a55b_status === "OVERDUE").length,
       blockages_due_soon_a55b: blockageRisks.filter((b) => b.a55b_status === "DUE_SOON").length,
       total_blockages: blockages.length,
+      s74_count: s74Charges.length || undefined,
+      s74_final_gbp: s74TotalFinal > 0 ? s74TotalFinal : undefined,
+      s74_draft_gbp: s74TotalDraft > 0 ? s74TotalDraft : undefined,
+      fpn_count: fpnFines.length || undefined,
+      nc_count: nonCompliance.length || undefined,
       last_updated: new Date().toISOString(),
     });
-  }, [permits, blockages, permitRisks, blockageRisks, alerts, summary]);
+  }, [permits, blockages, permitRisks, blockageRisks, alerts, summary, s74Charges, fpnFines, nonCompliance, s74TotalFinal, s74TotalDraft]);
 
-  async function handlePermitsFile(file: File) {
+  async function handleCsvFile(file: File) {
     setError("");
     setSmError("");
     setSmMessage("");
     try {
       const text = await file.text();
-      const firstLine = text.split(/\r?\n/)[0].toLowerCase();
+      const firstLine = text.replace(/^\uFEFF/, "").split(/\r?\n/)[0].toLowerCase();
+
       if (firstLine.includes("section 74 reference")) {
-        throw new Error(
-          "This looks like a Section 74 export. Section 74 import isn't built yet — coming in the next push. For now, upload the Permits (PA) export."
-        );
+        const parsed = parseS74CSV(text);
+        if (parsed.length === 0) throw new Error("No Section 74 charges parsed. Check the CSV headers.");
+        setS74Charges(parsed);
+        setS74File(file.name);
+        return;
       }
       if (firstLine.includes("fpn number")) {
-        throw new Error(
-          "This looks like an FPN (Fixed Penalty Notice) export. FPN import isn't built yet — coming in the next push."
-        );
+        const parsed = parseFpnCSV(text);
+        if (parsed.length === 0) throw new Error("No FPN fines parsed. Check the CSV headers.");
+        setFpnFines(parsed);
+        setFpnFile(file.name);
+        return;
       }
       if (firstLine.includes("non-compliance reference")) {
-        throw new Error(
-          "This looks like a Non-Compliance export. Non-compliance import isn't built yet — coming in the next push."
-        );
+        const parsed = parseNonComplianceCSV(text);
+        if (parsed.length === 0) throw new Error("No non-compliance records parsed. Check the CSV headers.");
+        setNonCompliance(parsed);
+        setNcFile(file.name);
+        return;
       }
+
       const parsed = parsePermitsCSV(text);
-      if (parsed.length === 0) throw new Error("No permits parsed. Check CSV headers.");
+      if (parsed.length === 0) {
+        throw new Error("Unrecognised CSV. Upload a Street Manager Permits (PA), Section 74, FPN, or Non-Compliance export.");
+      }
       setPermits(parsed);
       setPermitsFile(file.name);
       setToday(new Date());
@@ -215,8 +265,14 @@ export default function PermitSentinel() {
   function loadSamples() {
     setPermits(parsePermitsCSV(SAMPLE_PERMITS_CSV));
     setBlockages(parseBlockagesCSV(SAMPLE_BLOCKAGES_CSV));
+    setS74Charges(parseS74CSV(SAMPLE_S74_CSV));
+    setFpnFines(parseFpnCSV(SAMPLE_FPN_CSV));
+    setNonCompliance(parseNonComplianceCSV(SAMPLE_NC_CSV));
     setPermitsFile("sample-permits.csv");
     setBlockagesFile("sample-blockages.csv");
+    setS74File("sample-s74.csv");
+    setFpnFile("sample-fpn.csv");
+    setNcFile("sample-nc.csv");
     setToday(new Date());
     setError("");
     setSmError("");
@@ -224,11 +280,21 @@ export default function PermitSentinel() {
   }
 
   function clearAll() {
-    if (!confirm("Clear all loaded permits and blockages? This won't affect anything already saved in the cloud.")) return;
+    if (!confirm("Clear all loaded Street Manager data? This won't affect anything already saved in the cloud.")) return;
     setPermits([]); setBlockages([]);
+    setS74Charges([]); setFpnFines([]); setNonCompliance([]);
     setPermitsFile(""); setBlockagesFile("");
+    setS74File(""); setFpnFile(""); setNcFile("");
     setError("");
   }
+
+  const loadedParts: string[] = [];
+  if (permits.length > 0) loadedParts.push(`${permits.length} permits`);
+  if (s74Charges.length > 0) loadedParts.push(`${s74Charges.length} S74`);
+  if (fpnFines.length > 0) loadedParts.push(`${fpnFines.length} FPN`);
+  if (nonCompliance.length > 0) loadedParts.push(`${nonCompliance.length} NC`);
+
+  const hasAnyCompliance = s74Charges.length > 0 || fpnFines.length > 0 || nonCompliance.length > 0;
 
   return (
     <div className="space-y-6">
@@ -236,9 +302,10 @@ export default function PermitSentinel() {
         pageKey="permits"
         icon="🚧"
         title="Permit Sentinel"
-        what="Upload a Street Manager export to see Section 74 exposure, A55 blockage deadlines, and permit alerts."
-        action="Drop a permits CSV below, or tap Load Sample to see what a busy sprint looks like."
+        what="Upload Street Manager exports to see Section 74 exposure, A55 blockage deadlines, and permit alerts."
+        action="Drop a CSV below (auto-detects Permits, S74, FPN, or Non-Compliance), or tap Load Sample."
       />
+
       {/* Header */}
       <div className="flex justify-between items-start">
         <div>
@@ -254,7 +321,7 @@ export default function PermitSentinel() {
           <button onClick={loadSamples} className="bg-blue-600 hover:bg-blue-500 px-3 py-1.5 rounded text-sm">
             Load Sample
           </button>
-          {(permits.length > 0 || blockages.length > 0) && (
+          {(permits.length > 0 || blockages.length > 0 || hasAnyCompliance) && (
             <button onClick={clearAll} className="bg-neutral-800 hover:bg-red-900/50 px-3 py-1.5 rounded text-sm">
               Clear
             </button>
@@ -265,19 +332,21 @@ export default function PermitSentinel() {
       {/* Upload */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
-          <div className="flex justify-between items-center mb-2">
-            <h2 className="font-semibold">Street Manager Permits</h2>
-            {permitsFile && <span className="text-xs text-green-400">✓ {permits.length} loaded</span>}
+          <div className="flex justify-between items-center mb-2 gap-2 flex-wrap">
+            <h2 className="font-semibold">Street Manager exports</h2>
+            {loadedParts.length > 0 && (
+              <span className="text-xs text-green-400">✓ {loadedParts.join(" · ")}</span>
+            )}
           </div>
           <p className="text-xs text-neutral-500 mb-3">
-            CSV export from DfT Street Manager, or fetch live from the API if you've saved credentials in Settings. Flexible column matching: accepts "Permit Reference Number" or "permit_reference", DD/MM/YYYY or ISO dates, etc.
+            CSV export from DfT Street Manager. Auto-detects Permits (PA), Section 74, FPN, or Non-Compliance by headers. Flexible column matching: accepts "Permit Reference Number" or "permit_reference", DD/MM/YYYY or ISO dates, etc.
           </p>
           <input ref={permitRef} type="file" accept=".csv" className="hidden"
-                 onChange={(e) => { const f = e.target.files?.[0]; if (f) handlePermitsFile(f); }} />
+                 onChange={(e) => { const f = e.target.files?.[0]; if (f) handleCsvFile(f); }} />
           <div className="flex gap-2">
             <button onClick={() => permitRef.current?.click()}
                     className="bg-blue-600 hover:bg-blue-500 px-3 py-1.5 rounded text-sm flex-1">
-              {permitsFile ? `Replace (${permitsFile})` : "Upload Permits CSV"}
+              Upload CSV
             </button>
             {hasSmKey && (
               <button onClick={handleStreetManagerFetch} disabled={smLoading}
@@ -329,7 +398,7 @@ export default function PermitSentinel() {
         </div>
       )}
 
-      {/* Summary */}
+      {/* Permit summary */}
       {permits.length > 0 && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <SummaryCard label="Total Permits" value={summary.total.toString()} tone="neutral" />
@@ -341,6 +410,35 @@ export default function PermitSentinel() {
             sub={summary.dailyBurn > 0 ? `+£${summary.dailyBurn.toLocaleString()}/day` : undefined}
             tone={summary.exposure > 0 ? "red" : "neutral"}
           />
+        </div>
+      )}
+
+      {/* Compliance summary */}
+      {hasAnyCompliance && (
+        <div className="grid grid-cols-3 gap-3">
+          {s74Charges.length > 0 && (
+            <SummaryCard
+              label="Section 74 charges"
+              value={s74Charges.length.toString()}
+              sub={s74TotalFinal > 0 ? `£${s74TotalFinal.toLocaleString()} final` : s74TotalDraft > 0 ? `£${s74TotalDraft.toLocaleString()} draft` : undefined}
+              tone={s74TotalFinal > 0 ? "red" : s74TotalDraft > 0 ? "amber" : "neutral"}
+            />
+          )}
+          {fpnFines.length > 0 && (
+            <SummaryCard
+              label="FPN fines"
+              value={fpnFines.length.toString()}
+              sub={fpnOpenCount > 0 ? `${fpnOpenCount} open` : fpnPaidCount > 0 ? `${fpnPaidCount} paid` : undefined}
+              tone={fpnOpenCount > 0 ? "amber" : "neutral"}
+            />
+          )}
+          {nonCompliance.length > 0 && (
+            <SummaryCard
+              label="Non-compliance"
+              value={nonCompliance.length.toString()}
+              tone="neutral"
+            />
+          )}
         </div>
       )}
 
@@ -424,7 +522,177 @@ export default function PermitSentinel() {
             </table>
           </div>
           {filteredRisks.length === 0 && (
-            <div className="text-center text-neutral-500 text-sm py-6">No permits match this filter.</div>
+            <div className="text-center text-neutral-500 text-sm py-6">
+              {permitRisks.length === 0
+                ? "No permits loaded."
+                : hideClosed && filterRisk === "ALL" && !search.trim()
+                  ? `All ${permitRisks.length} permits are closed. Tap "Show closed" to view them.`
+                  : "No permits match this filter."}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Section 74 charges */}
+      {s74Charges.length > 0 && (
+        <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
+          <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
+            <div>
+              <h2 className="font-semibold">Section 74 charges ({s74Charges.length})</h2>
+              {s74File && <div className="text-xs text-neutral-500">from {s74File}</div>}
+            </div>
+            <div className="text-right text-xs">
+              {s74TotalFinal > 0 && (
+                <div>
+                  <span className="text-neutral-500">Final agreed:</span>{" "}
+                  <span className="text-red-400 font-bold">£{s74TotalFinal.toLocaleString()}</span>
+                </div>
+              )}
+              {s74TotalDraft > 0 && (
+                <div>
+                  <span className="text-neutral-500">Draft invoices:</span>{" "}
+                  <span className="text-amber-400">£{s74TotalDraft.toLocaleString()}</span>
+                </div>
+              )}
+            </div>
+          </div>
+          <p className="text-xs text-neutral-500 mb-3">
+            Actual charges issued by the Highway Authority. Final agreed amounts are what you'll pay; draft invoices aren't yet finalised.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="text-neutral-400 border-b border-neutral-800">
+                <tr>
+                  <th className="text-left py-2">Permit ref</th>
+                  <th className="text-left py-2">S74 ref</th>
+                  <th className="text-left py-2">Status</th>
+                  <th className="text-right py-2">Days</th>
+                  <th className="text-right py-2">Amount</th>
+                  <th className="text-left py-2 pl-2">Street</th>
+                </tr>
+              </thead>
+              <tbody>
+                {s74Charges.slice(0, 50).map((c) => {
+                  const amount = c.final_agreed_amount ?? c.draft_invoice_amount;
+                  const isFinal = c.final_agreed_amount !== undefined;
+                  const days = c.final_days_overrun ?? c.draft_days_overrun;
+                  return (
+                    <tr key={c.s74_reference} className="border-b border-neutral-900 hover:bg-neutral-800/40">
+                      <td className="py-2 font-mono text-[10px]">{c.permit_reference || "-"}</td>
+                      <td className="py-2 font-mono text-[10px]">{c.s74_reference}</td>
+                      <td className="py-2 text-neutral-400">{c.status}</td>
+                      <td className="py-2 text-right">{days ?? "-"}</td>
+                      <td className={`py-2 text-right ${isFinal ? "text-red-400 font-medium" : amount ? "text-amber-400" : "text-neutral-500"}`}>
+                        {amount !== undefined ? `£${amount.toLocaleString()}${isFinal ? "" : " (draft)"}` : "-"}
+                      </td>
+                      <td className="py-2 pl-2">{c.road_street || "-"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {s74Charges.length > 50 && (
+            <div className="text-xs text-neutral-500 text-center pt-2">
+              Showing first 50 of {s74Charges.length}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* FPN fines */}
+      {fpnFines.length > 0 && (
+        <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
+          <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
+            <div>
+              <h2 className="font-semibold">FPN fines ({fpnFines.length})</h2>
+              {fpnFile && <div className="text-xs text-neutral-500">from {fpnFile}</div>}
+            </div>
+            <div className="text-xs text-neutral-400">
+              {fpnOpenCount > 0 && <span className="text-amber-400 font-medium">{fpnOpenCount} open</span>}
+              {fpnOpenCount > 0 && fpnPaidCount > 0 && " · "}
+              {fpnPaidCount > 0 && <span className="text-green-400">{fpnPaidCount} paid</span>}
+            </div>
+          </div>
+          <p className="text-xs text-neutral-500 mb-3">
+            Fixed Penalty Notices issued by the Highway Authority for permit breaches.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="text-neutral-400 border-b border-neutral-800">
+                <tr>
+                  <th className="text-left py-2">FPN</th>
+                  <th className="text-left py-2">Status</th>
+                  <th className="text-left py-2">Offence</th>
+                  <th className="text-left py-2">Date</th>
+                  <th className="text-left py-2">Authority</th>
+                  <th className="text-left py-2 pl-2">Street</th>
+                </tr>
+              </thead>
+              <tbody>
+                {fpnFines.slice(0, 50).map((f) => (
+                  <tr key={f.fpn_number} className="border-b border-neutral-900 hover:bg-neutral-800/40">
+                    <td className="py-2 font-mono text-[10px]">{f.fpn_number}</td>
+                    <td className="py-2 text-neutral-400">{f.fpn_status}</td>
+                    <td className="py-2">{f.offence_code || "-"}</td>
+                    <td className="py-2 text-neutral-500">{f.offence_date || "-"}</td>
+                    <td className="py-2 text-neutral-500">{f.issuing_authority || "-"}</td>
+                    <td className="py-2 pl-2">{f.road_street || "-"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {fpnFines.length > 50 && (
+            <div className="text-xs text-neutral-500 text-center pt-2">
+              Showing first 50 of {fpnFines.length}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Non-compliance */}
+      {nonCompliance.length > 0 && (
+        <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
+          <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
+            <div>
+              <h2 className="font-semibold">Non-compliance records ({nonCompliance.length})</h2>
+              {ncFile && <div className="text-xs text-neutral-500">from {ncFile}</div>}
+            </div>
+          </div>
+          <p className="text-xs text-neutral-500 mb-3">
+            Failed inspections recorded by the Highway Authority. These may escalate to FPNs if not resolved.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="text-neutral-400 border-b border-neutral-800">
+                <tr>
+                  <th className="text-left py-2">Reference</th>
+                  <th className="text-left py-2">Status</th>
+                  <th className="text-left py-2">Created</th>
+                  <th className="text-left py-2">Last outcome</th>
+                  <th className="text-right py-2">Inspections</th>
+                  <th className="text-left py-2 pl-2">Authority</th>
+                </tr>
+              </thead>
+              <tbody>
+                {nonCompliance.slice(0, 50).map((n) => (
+                  <tr key={n.non_compliance_reference} className="border-b border-neutral-900 hover:bg-neutral-800/40">
+                    <td className="py-2 font-mono text-[10px]">{n.non_compliance_reference}</td>
+                    <td className="py-2 text-neutral-400">{n.non_compliance_status}</td>
+                    <td className="py-2 text-neutral-500">{n.created_date || "-"}</td>
+                    <td className="py-2 text-neutral-500">{n.most_recent_inspection_outcome || "-"}</td>
+                    <td className="py-2 text-right">{n.no_of_inspections}</td>
+                    <td className="py-2 pl-2 text-neutral-500">{n.highway_authority}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {nonCompliance.length > 50 && (
+            <div className="text-xs text-neutral-500 text-center pt-2">
+              Showing first 50 of {nonCompliance.length}
+            </div>
           )}
         </div>
       )}
@@ -471,9 +739,9 @@ export default function PermitSentinel() {
         </div>
       )}
 
-      {permits.length === 0 && blockages.length === 0 && (
+      {permits.length === 0 && blockages.length === 0 && !hasAnyCompliance && (
         <div className="text-center text-neutral-500 text-sm py-8 border border-dashed border-neutral-800 rounded-lg">
-          Upload a Street Manager permits CSV and/or an A55 blockages CSV, or click <span className="text-neutral-300">Load Sample</span> to see the engine in action.
+          Upload a Street Manager CSV (Permits, S74, FPN, or Non-Compliance) and/or an A55 blockages CSV, or click <span className="text-neutral-300">Load Sample</span> to see the engine in action.
         </div>
       )}
 
