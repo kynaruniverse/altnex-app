@@ -66,6 +66,24 @@ export function generateBriefing(store: StoreSchema): BriefingOutput {
       riskLines.push(`🟠 ${p.high} permit(s) expiring within 3 days`);
       if (worstSeverity < 1) { worstSeverity = 1; headline = "Permits expiring soon"; }
     }
+    if ((p.s74_count ?? 0) > 0) {
+      const amt = p.s74_final_gbp !== undefined
+        ? `, £${p.s74_final_gbp.toLocaleString()} final agreed`
+        : p.s74_draft_gbp !== undefined
+        ? `, £${p.s74_draft_gbp.toLocaleString()} draft`
+        : "";
+      riskLines.push(`⚪ ${p.s74_count} Section 74 charge(s)${amt}`);
+    }
+    if ((p.fpn_count ?? 0) > 0) {
+      const open = p.fpn_open_count ?? 0;
+      riskLines.push(open > 0
+        ? `🟠 ${p.fpn_count} FPN fine(s), ${open} open`
+        : `⚪ ${p.fpn_count} FPN fine(s), none open`);
+      if (open > 0 && worstSeverity < 1) { worstSeverity = 1; }
+    }
+    if ((p.nc_count ?? 0) > 0) {
+      riskLines.push(`⚪ ${p.nc_count} non-compliance record(s)`);
+    }
   }
   if (store.otdr && store.otdr.files_failed > 0) {
     riskLines.push(`🟠 ${store.otdr.files_failed} evidence file(s) failed compliance: AfP gate locked`);
@@ -75,7 +93,7 @@ export function generateBriefing(store: StoreSchema): BriefingOutput {
   if (riskLines.length > 0) {
     sections.push({
       heading: "TOP RISKS",
-      lines: riskLines.slice(0, 5),
+      lines: riskLines.slice(0, 8),
       tone: worstSeverity === 2 ? "danger" : "warn",
     });
   } else if (store.permits || store.otdr) {

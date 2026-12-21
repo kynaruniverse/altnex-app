@@ -64,6 +64,21 @@ function saveSpend() {
   const briefing = generateBriefing(store);
   const hasAnyData = store.thp !== null || store.otdr !== null || store.permits !== null;
 
+  // Compliance summary (real S74 charges, FPN fines, non-compliance records)
+  const compliance = store.permits
+    ? {
+        s74Count: store.permits.s74_count ?? 0,
+        s74Final: store.permits.s74_final_gbp ?? 0,
+        s74Draft: store.permits.s74_draft_gbp ?? 0,
+        fpnCount: store.permits.fpn_count ?? 0,
+        fpnOpen: store.permits.fpn_open_count ?? 0,
+        ncCount: store.permits.nc_count ?? 0,
+      }
+    : null;
+  const complianceTotal = compliance
+    ? compliance.s74Count + compliance.fpnCount + compliance.ncCount
+    : 0;
+
   // Derived KPIs
   const thpCard = store.thp
     ? {
@@ -87,16 +102,24 @@ function saveSpend() {
 
   const permitsCard = store.permits
     ? {
-        label: "Permit Risk",
-        value: store.permits.critical > 0
-          ? `${store.permits.critical} critical`
-          : store.permits.high > 0
-          ? `${store.permits.high} high`
-          : "Clean",
-        sub: `${store.permits.total_permits} permits tracked`,
-        tone: store.permits.critical > 0 ? "danger" : store.permits.high > 0 ? "warn" : "ok",
-      }
-    : { label: "Permit Risk", value: "-", sub: "Upload Street Manager CSV", tone: "neutral" };
+      label: "Permit Risk",
+      value: store.permits.critical > 0
+        ? `${store.permits.critical} critical`
+        : store.permits.high > 0
+        ? `${store.permits.high} high`
+        : "Clean",
+      sub: complianceTotal > 0
+        ? `${store.permits.total_permits} permits tracked · ${complianceTotal} compliance`
+        : `${store.permits.total_permits} permits tracked`,
+      tone: store.permits.critical > 0
+        ? "danger"
+        : store.permits.high > 0
+        ? "warn"
+        : complianceTotal > 0
+        ? "warn"
+        : "ok",
+    }
+  : { label: "Permit Risk", value: "-", sub: "Upload Street Manager CSV", tone: "neutral" };
 
   const exposureCard = store.permits && store.permits.total_exposure > 0
     ? {
@@ -169,6 +192,51 @@ function saveSpend() {
               <KpiCard key={c.label} {...c} />
             ))}
           </div>
+
+          {/* Compliance summary */}
+          {compliance && complianceTotal > 0 && (
+            <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
+              <h2 className="font-semibold mb-3">Compliance Summary</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {compliance.s74Count > 0 && (
+                  <div className="bg-neutral-800 rounded p-3">
+                    <div className="text-xs text-neutral-400 uppercase tracking-wide">Section 74</div>
+                    <div className="text-lg font-bold mt-1">{compliance.s74Count} charges</div>
+                    <div className="text-xs mt-1">
+                      {compliance.s74Final > 0 && (
+                        <span className="text-red-400">£{compliance.s74Final.toLocaleString()} final</span>
+                      )}
+                      {compliance.s74Final > 0 && compliance.s74Draft > 0 && " · "}
+                      {compliance.s74Draft > 0 && (
+                        <span className="text-amber-400">£{compliance.s74Draft.toLocaleString()} draft</span>
+                      )}
+                      {compliance.s74Final === 0 && compliance.s74Draft === 0 && (
+                        <span className="text-neutral-400">no amounts recorded</span>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {compliance.fpnCount > 0 && (
+                  <div className="bg-neutral-800 rounded p-3">
+                    <div className="text-xs text-neutral-400 uppercase tracking-wide">FPN fines</div>
+                    <div className="text-lg font-bold mt-1">{compliance.fpnCount}</div>
+                    <div className="text-xs mt-1">
+                      {compliance.fpnOpen > 0
+                        ? <span className="text-amber-400">{compliance.fpnOpen} open</span>
+                        : <span className="text-neutral-400">none open</span>}
+                    </div>
+                  </div>
+                )}
+                {compliance.ncCount > 0 && (
+                  <div className="bg-neutral-800 rounded p-3">
+                    <div className="text-xs text-neutral-400 uppercase tracking-wide">Non-compliance</div>
+                    <div className="text-lg font-bold mt-1">{compliance.ncCount}</div>
+                    <div className="text-xs text-neutral-400 mt-1">records</div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Morning Brief */}
           <BriefingCard briefing={briefing} />

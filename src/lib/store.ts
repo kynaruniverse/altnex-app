@@ -80,6 +80,7 @@ export interface PermitsSnapshot {
     s74_final_gbp?: number;
     s74_draft_gbp?: number;
     fpn_count?: number;
+    fpn_open_count?: number;
     nc_count?: number;
     last_updated: string;
   }

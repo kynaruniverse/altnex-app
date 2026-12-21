@@ -151,6 +151,7 @@ export default function PermitSentinel() {
       s74_final_gbp: s74TotalFinal > 0 ? s74TotalFinal : undefined,
       s74_draft_gbp: s74TotalDraft > 0 ? s74TotalDraft : undefined,
       fpn_count: fpnFines.length || undefined,
+      fpn_open_count: fpnOpenCount || undefined,
       nc_count: nonCompliance.length || undefined,
       last_updated: new Date().toISOString(),
     });
