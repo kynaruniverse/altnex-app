@@ -1,10 +1,5 @@
-import StubPage from "@/components/StubPage";
+import TasksJobs from "@/components/TasksJobs";
 
 export default function WorkPackagesPage() {
-  return (
-    <StubPage
-      title="Work Packages & Jobs"
-      description="Assigned jobs and work packages, crew allocation, daily progress, site-level tracking and completion evidence (Base 3)."
-    />
-  );
+  return <TasksJobs />;
 }

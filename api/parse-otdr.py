@@ -1,12 +1,24 @@
-"""SR-4731 .sor OTDR trace parser. Vercel Python serverless function."""
+"""SR-4731 .sor OTDR trace parser. Vercel Python serverless function.
+
+Defaults per client spec section 3.10 Optical Budget (Liam, 22 Dec 2026):
+  Splice Loss: 0.30 dB
+  Mated Connector Loss: 0.50 dB
+  1:8 Splitter Loss: 11.0 dB
+  Cable Loss per Km: 0.25 dB/km
+  Available optical budget: 23.0 dB between AC-ODF and FDJ (main light feed to node/agg)
+Thresholds can be overridden per request via body["thresholds"].
+"""
 import base64
 import json
 import struct
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler
 
-SPLICE_LOSS_MAX_DB = 0.10
-CONNECTOR_LOSS_MAX_DB = 0.30
+SPLICE_LOSS_MAX_DB = 0.30
+CONNECTOR_LOSS_MAX_DB = 0.50
+SPLITTER_LOSS_MAX_DB = 11.0
+CABLE_LOSS_MAX_DB_KM = 0.25
+BUDGET_MAX_DB = 23.0
 REFLECTION_MIN_DB = 50.0
 
 BLOCK_NAMES = {
@@ -20,6 +32,24 @@ EVENT_TYPES = {
 }
 
 
+def _load_thresholds(raw):
+    t = {
+        "splice_max_db": SPLICE_LOSS_MAX_DB,
+        "connector_max_db": CONNECTOR_LOSS_MAX_DB,
+        "splitter_max_db": SPLITTER_LOSS_MAX_DB,
+        "cable_loss_max_db_km": CABLE_LOSS_MAX_DB_KM,
+        "budget_max_db": BUDGET_MAX_DB,
+    }
+    if isinstance(raw, dict):
+        for k in list(t.keys()):
+            v = raw.get(k)
+            if v is None:
+                v = raw.get(k.replace("_max_db", "MaxDb").replace("_", ""))
+            if isinstance(v, (int, float)):
+                t[k] = float(v)
+    return t
+
+
 def parse_blocks(data: bytes) -> dict:
     if len(data) < 6:
         raise ValueError("File too short")
@@ -31,7 +61,6 @@ def parse_blocks(data: bytes) -> dict:
         size = struct.unpack(">I", data[offset + 2:offset + 6])[0]
         end = offset + 6 + size
         if end > len(data) or end <= offset + 6:
-            # Some producers include the 6-byte header in the size field
             end = offset + size
             if end > len(data) or end <= offset + 6:
                 break
@@ -82,22 +111,43 @@ def parse_events(block: bytes) -> list:
     return events
 
 
-def apply_compliance(events: list) -> dict:
+def apply_compliance(events: list, total_length_m: float, thresholds: dict) -> dict:
     failures, warnings = [], []
+    splice_max = thresholds["splice_max_db"]
+    connector_max = thresholds["connector_max_db"]
+    splitter_max = thresholds["splitter_max_db"]
+    budget_max = thresholds["budget_max_db"]
+
     for ev in events:
         et, loss, refl = ev["event_type"], ev["splice_loss_db"], ev["reflection_db"]
-        if et == "NON_REFLECTIVE":
-            if loss > SPLICE_LOSS_MAX_DB:
+        if "SPLITTER" in et:
+            if loss > splitter_max:
                 ev["status"] = "FAIL"
                 failures.append({"event_number": ev["event_number"],
-                                 "reason": f"Fusion splice loss {loss:.3f} dB exceeds {SPLICE_LOSS_MAX_DB} dB"})
+                                 "reason": f"Splitter loss {loss:.3f} dB exceeds {splitter_max} dB"})
+            else:
+                ev["status"] = "PASS"
+        elif et == "NON_REFLECTIVE":
+            if splitter_max - 1.0 <= loss <= splitter_max + 1.0:
+                # High-loss non-reflective event in splitter band (1:8 splitter ~11 dB)
+                if loss > splitter_max:
+                    ev["status"] = "FAIL"
+                    failures.append({"event_number": ev["event_number"],
+                                     "reason": f"Splitter loss {loss:.3f} dB exceeds {splitter_max} dB"})
+                else:
+                    ev["status"] = "PASS"
+                    ev["_role"] = "splitter"
+            elif loss > splice_max:
+                ev["status"] = "FAIL"
+                failures.append({"event_number": ev["event_number"],
+                                 "reason": f"Fusion splice loss {loss:.3f} dB exceeds {splice_max} dB"})
             else:
                 ev["status"] = "PASS"
         elif et == "REFLECTIVE":
-            if loss > CONNECTOR_LOSS_MAX_DB:
+            if loss > connector_max:
                 ev["status"] = "FAIL"
                 failures.append({"event_number": ev["event_number"],
-                                 "reason": f"Connector loss {loss:.3f} dB exceeds {CONNECTOR_LOSS_MAX_DB} dB"})
+                                 "reason": f"Connector loss {loss:.3f} dB exceeds {connector_max} dB"})
             else:
                 ev["status"] = "PASS"
             if abs(refl) < REFLECTION_MIN_DB:
@@ -107,12 +157,29 @@ def apply_compliance(events: list) -> dict:
             ev["status"] = "PASS"
         else:
             ev["status"] = "INFO"
+
     total_loss = round(sum(e["splice_loss_db"] for e in events if e["status"] != "INFO"), 4)
-    return {"passed": len(failures) == 0, "failures": failures,
-            "warnings": warnings, "total_event_loss_db": total_loss}
+    within_budget = total_loss <= budget_max
+    if not within_budget:
+        failures.append({"event_number": 0,
+                         "reason": f"Total optical loss {total_loss:.3f} dB exceeds available budget {budget_max} dB"})
+    budget = {
+        "max_loss_db": budget_max,
+        "actual_loss_db": total_loss,
+        "remaining_db": round(budget_max - total_loss, 3),
+        "within_budget": within_budget,
+        "cable_length_km": round(total_length_m / 1000.0, 3),
+    }
+    return {
+        "passed": len(failures) == 0,
+        "failures": failures,
+        "warnings": warnings,
+        "total_event_loss_db": total_loss,
+        "budget": budget,
+    }
 
 
-def parse_sor(data: bytes) -> dict:
+def parse_sor(data: bytes, thresholds: dict) -> dict:
     blocks = parse_blocks(data)
     if "FxdParams" not in blocks and "KeyEvents" not in blocks:
         raise ValueError(
@@ -121,8 +188,8 @@ def parse_sor(data: bytes) -> dict:
         )
     fxd = parse_fxd(blocks.get("FxdParams", b""))
     events = parse_events(blocks.get("KeyEvents", b""))
-    compliance = apply_compliance(events)
     total_length = events[-1]["distance_m"] if events else 0
+    compliance = apply_compliance(events, total_length, thresholds)
     avg_atten = (compliance["total_event_loss_db"] / (total_length / 1000.0)) if total_length else 0
     return {
         "parsed_at": datetime.now(timezone.utc).isoformat(),
@@ -141,6 +208,8 @@ def parse_sor(data: bytes) -> dict:
         },
         "events": events,
         "verdict": compliance,
+        "budget": compliance["budget"],
+        "thresholds_used": thresholds,
         "blocks_found": list(blocks.keys()),
     }
 
@@ -153,7 +222,8 @@ class handler(BaseHTTPRequestHandler):
             b64 = body.get("file_base64", "")
             if not b64:
                 raise ValueError("Missing file_base64")
-            result = parse_sor(base64.b64decode(b64))
+            thresholds = _load_thresholds(body.get("thresholds"))
+            result = parse_sor(base64.b64decode(b64), thresholds)
             result["file_name"] = body.get("file_name", "unknown.sor")
             self._respond(200, result)
         except Exception as e:

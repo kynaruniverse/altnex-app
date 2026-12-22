@@ -39,9 +39,27 @@ export interface OtdrVerdict {
   total_event_loss_db: number;
 }
 
+export interface OtdrThresholdsUsed {
+  splice_max_db: number;
+  connector_max_db: number;
+  splitter_max_db: number;
+  cable_loss_max_db_km: number;
+  budget_max_db: number;
+}
+
+export interface OtdrBudgetSummary {
+  max_loss_db: number;
+  actual_loss_db: number;
+  remaining_db: number;
+  within_budget: boolean;
+  cable_length_km: number;
+}
+
 export interface OtdrParseResult {
   file_name: string;
   parsed_at: string;
+  budget?: OtdrBudgetSummary;
+  thresholds_used?: OtdrThresholdsUsed;
   header: {
     wavelength_nm: number | null;
     pulse_width_ns: number | null;

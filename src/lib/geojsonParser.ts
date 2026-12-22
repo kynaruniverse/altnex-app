@@ -76,27 +76,56 @@ export function parseFile(fileName: string, content: string): PremiseFeature[] {
   throw new Error("Unsupported format. Use .geojson, .json, .csv, or .txt");
 }
 
-const NEGATIVE_STATUS = /\b(not|no|pre|awaiting|pending)\b/;
+const NEGATIVE_STATUS = /\b(not|no|pre|awaiting|pending|planned|survey|design|cancel|fail)\b/;
 
+/**
+ * THP counting per Liam Q18 (22 Dec):
+ * THP = AS BUILT + IN USE. PLANNED is the target / denominator.
+ * PREM_STATE enums from QGIS value map:
+ *   334130 = AS BUILT (counts)
+ *   14601  = IN USE (counts)
+ *   14621  = PLANNED (does not count)
+ *   334150 = IN BUILD (does not count)
+ */
 export function isRFS(f: PremiseFeature): boolean {
-  const s = (f.status || "").trim().toLowerCase();
+  const raw = (f.status || "").trim();
+  const s = raw.toLowerCase();
   if (!s) return false;
+
+  if (s === "334130" || s === "14601") return true;
+  if (s === "14621" || s === "334150") return false;
+
   if (NEGATIVE_STATUS.test(s)) return false;
+
   if (s.includes("ready for service")) return true;
   if (/\brfs\b/.test(s)) return true;
+  if (s.includes("as built") || s.includes("as-built") || s.includes("asbuilt")) return true;
+  if (s.includes("in use") || s.includes("in-use") || s.includes("inuse")) return true;
+
   return false;
+}
+
+export const isThpPremise = isRFS;
+
+export function countPlanned(features: PremiseFeature[]): number {
+  return features.filter((f) => {
+    const s = (f.status || "").trim().toLowerCase();
+    if (!s) return false;
+    if (s === "14621" || s === "334150") return true;
+    return s.includes("planned") || s.includes("plan") || s.includes("in build");
+  }).length;
 }
 
 export function samplePremises(): PremiseFeature[] {
   return [
     {
       premise_id: "P1", postcode: "CB1 2JD", street_name: "High Street",
-      polygon_id: "B2", status: "Ready For Service", completion_date: "2026-12-16",
+      polygon_id: "B2", status: "AS BUILT", completion_date: "2026-12-16",
       geometry: { type: "Point", coordinates: [545200, 258300] },
     },
     {
       premise_id: "P2", postcode: "CB1 2JD", street_name: "High Street",
-      polygon_id: "B2", status: "Ready For Service", completion_date: "2026-12-16",
+      polygon_id: "B2", status: "IN USE", completion_date: "2026-12-16",
       geometry: { type: "Point", coordinates: [545201, 258301] },
     },
     {

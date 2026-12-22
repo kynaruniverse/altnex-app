@@ -44,6 +44,8 @@ import {
   type RolloutPoint,
 } from "@/lib/deriveKpis";
 import { downloadBackup } from "@/lib/backup";
+import { loadWorkspaceConfig, WorkspaceConfig, DEFAULT_WORKSPACE_CONFIG } from "@/lib/workspace";
+import { loadTasks, TaskItem } from "@/lib/tasks";
 import BriefingCard from "./BriefingCard";
 import CopilotChat from "./CopilotChat";
 
@@ -53,6 +55,8 @@ export default function CommandCenter() {
   const [refreshedAt, setRefreshedAt] = useState<Date>(() => new Date());
   const [mounted, setMounted] = useState(false);
   const [spendInput, setSpendInput] = useState<string>("");
+  const [wsCfg, setWsCfg] = useState<WorkspaceConfig>(DEFAULT_WORKSPACE_CONFIG);
+  const [tasks, setTasks] = useState<TaskItem[]>([]);
 
   useEffect(() => {
     if (store.thp?.total_spend_gbp !== undefined) {
@@ -74,6 +78,8 @@ export default function CommandCenter() {
 
   function refresh() {
     setStore(loadStore());
+    setWsCfg(loadWorkspaceConfig());
+    setTasks(loadTasks());
     setRefreshedAt(new Date());
   }
 
@@ -138,7 +144,9 @@ export default function CommandCenter() {
 
   // KPI values
   const homesPassed = store.thp ? store.thp.completed_thp : null;
-  const targetThp = store.thp?.target_thp ?? 700;
+  const sectorTarget = wsCfg.sectorTargetThp || wsCfg.projectTargetThp || 700;
+  const targetThp = store.thp?.target_thp ?? sectorTarget;
+  const teamsCount = wsCfg.teams.length;
   const liveBuilds = store.permits?.total_permits ?? null;
   const blockersCount = store.permits || store.otdr
     ? (store.permits?.critical ?? 0) +
@@ -292,7 +300,7 @@ export default function CommandCenter() {
               icon={<Home className="w-4 h-4 text-gold" />}
               label="Homes Passed"
               value={homesPassed !== null ? homesPassed.toLocaleString() : "-"}
-              sub={store.thp ? `of ${targetThp.toLocaleString()} target` : "Upload QGIS on THP"}
+              sub={store.thp ? `of ${sectorTarget.toLocaleString()} sector target (${wsCfg.projectTargetThp.toLocaleString()} project)` : "Upload QGIS on THP"}
               tone={store.thp ? "ok" : "neutral"}
               delta={homesDelta}
               deltaGoodWhenUp
@@ -321,9 +329,9 @@ export default function CommandCenter() {
             <KpiCard
               icon={<Users className="w-4 h-4 text-gold" />}
               label="Teams Active"
-              value="-"
-              sub="Roster coming Base 2"
-              tone="neutral"
+              value={teamsCount > 0 ? teamsCount.toString() : "-"}
+              sub={teamsCount > 0 ? `${wsCfg.areaName} roster` : "Add roster in Settings"}
+              tone={teamsCount > 0 ? "ok" : "neutral"}
             />
             <KpiCard
               icon={<CheckCircle2 className="w-4 h-4 text-gold" />}
@@ -425,20 +433,27 @@ export default function CommandCenter() {
                   <span className="text-[11px] text-neutral-500">Stages configurable in pass 2</span>
                 </div>
                 <div className="grid grid-cols-5 gap-2 text-center text-xs">
-                  {["Plan", "Design", "Build", "Test", "Activate"].map((stage, idx) => {
+                  {([
+                    { label: "Plan", key: "plan" as const },
+                    { label: "Design", key: "design" as const },
+                    { label: "Build", key: "build" as const },
+                    { label: "Test", key: "test" as const },
+                    { label: "Activate", key: "activate" as const },
+                  ]).map((stage, idx) => {
                     const active = idx === 2;
+                    const dateVal = wsCfg.stages[stage.key];
                     return (
                       <div
-                        key={stage}
+                        key={stage.label}
                         className={`rounded-lg border p-2 ${
                           active
                             ? "border-gold/60 bg-gold/10 text-gold"
                             : "border-neutral-800 bg-neutral-950 text-neutral-400"
                         }`}
                       >
-                        <div className="font-medium">{stage}</div>
+                        <div className="font-medium">{stage.label}</div>
                         <div className="text-[10px] mt-0.5 opacity-80">
-                          {active ? (store.thp ? `${store.thp.percent_complete.toFixed(0)}%` : "In progress") : "Scheduled"}
+                          {dateVal ? dateVal.slice(5) : active ? (store.thp ? `${store.thp.percent_complete.toFixed(0)}%` : "In progress") : "Scheduled"}
                         </div>
                       </div>
                     );
@@ -464,7 +479,7 @@ export default function CommandCenter() {
                     <ListChecks className="w-4 h-4 text-gold" />
                     Tasks & Jobs
                   </h2>
-                  <span className="text-[11px] text-neutral-500">Module coming in pass 2</span>
+                  <Link href="/jobs" className="text-[11px] text-gold hover:text-amber-300">Manage tasks →</Link>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
@@ -478,11 +493,35 @@ export default function CommandCenter() {
                       </tr>
                     </thead>
                     <tbody>
-                      <tr>
-                        <td colSpan={5} className="py-6 text-center text-neutral-500">
-                          No tasks yet. Tasks & Jobs with owner, due date and status arrives in pass 2.
-                        </td>
-                      </tr>
+                      {tasks.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="py-6 text-center text-neutral-500">
+                            No tasks yet. Open Work Packages to add tasks or load samples.
+                          </td>
+                        </tr>
+                      ) : (
+                        tasks.slice(0, 5).map((t) => (
+                          <tr key={t.id} className="border-b border-neutral-900">
+                            <td className="py-2">{t.project}</td>
+                            <td className="py-2">{t.area}</td>
+                            <td className="py-2">{t.owner}</td>
+                            <td className="py-2">{t.due_date}</td>
+                            <td className="py-2">
+                              <span className={`text-[10px] px-1.5 py-0.5 rounded border ${
+                                t.status === "At risk"
+                                  ? "border-red-800 text-red-300"
+                                  : t.status === "Complete"
+                                  ? "border-green-800 text-green-300"
+                                  : t.status === "On track"
+                                  ? "border-gold/50 text-gold"
+                                  : "border-neutral-700 text-neutral-300"
+                              }`}>
+                                {t.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))
+                      )}
                     </tbody>
                   </table>
                 </div>
@@ -635,9 +674,25 @@ export default function CommandCenter() {
               <p className="text-xs text-neutral-500 mb-3">
                 Teams / crews by function (Build, Survey, Design, Test) in pass 2
               </p>
-              <div className="h-32 bg-neutral-950 border border-neutral-800 rounded-lg flex items-center justify-center text-xs text-neutral-500">
-                Add team roster in Settings (pass 2) or assign crews to work packages (Base 3)
-              </div>
+              {wsCfg.teams.length > 0 ? (
+                <div className="space-y-1.5 text-xs">
+                  {Object.entries(
+                    wsCfg.teams.reduce<Record<string, number>>((acc, t) => {
+                      acc[t.role] = (acc[t.role] ?? 0) + 1;
+                      return acc;
+                    }, {})
+                  ).map(([role, count]) => (
+                    <div key={role} className="flex items-center justify-between bg-neutral-950 border border-neutral-800 rounded px-2 py-1.5">
+                      <span className="text-neutral-300">{role}</span>
+                      <span className="text-gold font-medium">{count} team{count === 1 ? "" : "s"}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="h-32 bg-neutral-950 border border-neutral-800 rounded-lg flex items-center justify-center text-xs text-neutral-500">
+                  Add team roster in Settings to populate allocation
+                </div>
+              )}
             </div>
 
             {store.thp ? (

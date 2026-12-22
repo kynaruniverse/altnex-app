@@ -12,6 +12,14 @@ import {
 } from "@/lib/settings";
 import { testSupabaseConnection } from "@/lib/supabaseSync";
 import { syncStoreFromSupabase } from "@/lib/store";
+import {
+  WorkspaceConfig,
+  loadWorkspaceConfig,
+  saveWorkspaceConfig,
+  DEFAULT_WORKSPACE_CONFIG,
+  DEFAULT_OTDR_THRESHOLDS,
+  TeamMember,
+} from "@/lib/workspace";
 
 export default function SettingsPanel() {
   const [settings, setSettings] = useState<AltnexSettings>(DEFAULT_SETTINGS);
@@ -20,11 +28,16 @@ export default function SettingsPanel() {
   const [smTest, setSmTest] = useState("");
   const [syncing, setSyncing] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [wsCfg, setWsCfg] = useState<WorkspaceConfig>(DEFAULT_WORKSPACE_CONFIG);
+  const [newTeamName, setNewTeamName] = useState("");
+  const [newTeamRole, setNewTeamRole] = useState("Build");
+  const [newTeamCrew, setNewTeamCrew] = useState("");
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const saved = loadSettings();
     setSettings(saved);
+    setWsCfg(loadWorkspaceConfig());
     const parsed = parseSetupParams(window.location.hash || window.location.search);
     if (parsed.workspaceId || parsed.supabaseUrl || parsed.supabaseAnonKey) {
       const merged: AltnexSettings = {
@@ -47,6 +60,7 @@ export default function SettingsPanel() {
 
   function handleSave() {
     saveSettings(settings);
+    saveWorkspaceConfig(wsCfg);
     setSavedMsg("Saved to this browser ✓");
   }
 
@@ -285,6 +299,188 @@ export default function SettingsPanel() {
             />
           </div>
         </div>
+      </section>
+
+      <section className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 space-y-3">
+        <h2 className="font-semibold">🎯 Workspace, Targets &amp; OTDR Thresholds</h2>
+        <p className="text-xs text-neutral-400">
+          Project and sector targets plus client OTDR testing thresholds. Defaults follow Liam's client spec section 3.10 (splice 0.30 dB, connector 0.50 dB, splitter 11.0 dB, cable 0.25 dB/km, budget 23.0 dB).
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="text-xs text-neutral-400 block mb-1">Project name</label>
+            <input
+              value={wsCfg.projectName}
+              onChange={(e) => setWsCfg({ ...wsCfg, projectName: e.target.value })}
+              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="text-xs text-neutral-400 block mb-1">Area / sector name</label>
+            <input
+              value={wsCfg.areaName}
+              onChange={(e) => setWsCfg({ ...wsCfg, areaName: e.target.value })}
+              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="text-xs text-neutral-400 block mb-1">Project target THP (700)</label>
+            <input
+              type="number"
+              value={wsCfg.projectTargetThp}
+              onChange={(e) => setWsCfg({ ...wsCfg, projectTargetThp: Number(e.target.value) || 0 })}
+              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="text-xs text-neutral-400 block mb-1">Sector target THP (Eltisley 191)</label>
+            <input
+              type="number"
+              value={wsCfg.sectorTargetThp}
+              onChange={(e) => setWsCfg({ ...wsCfg, sectorTargetThp: Number(e.target.value) || 0 })}
+              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+            />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <div>
+            <label className="text-xs text-neutral-500 block mb-1">Splice dB</label>
+            <input
+              type="number" step="0.01"
+              value={wsCfg.otdrThresholds.splice_max_db}
+              onChange={(e) => setWsCfg({ ...wsCfg, otdrThresholds: { ...wsCfg.otdrThresholds, splice_max_db: Number(e.target.value) || 0 } })}
+              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="text-xs text-neutral-500 block mb-1">Connector dB</label>
+            <input
+              type="number" step="0.01"
+              value={wsCfg.otdrThresholds.connector_max_db}
+              onChange={(e) => setWsCfg({ ...wsCfg, otdrThresholds: { ...wsCfg.otdrThresholds, connector_max_db: Number(e.target.value) || 0 } })}
+              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="text-xs text-neutral-500 block mb-1">Splitter dB</label>
+            <input
+              type="number" step="0.1"
+              value={wsCfg.otdrThresholds.splitter_max_db}
+              onChange={(e) => setWsCfg({ ...wsCfg, otdrThresholds: { ...wsCfg.otdrThresholds, splitter_max_db: Number(e.target.value) || 0 } })}
+              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="text-xs text-neutral-500 block mb-1">Cable dB/km</label>
+            <input
+              type="number" step="0.01"
+              value={wsCfg.otdrThresholds.cable_loss_max_db_km}
+              onChange={(e) => setWsCfg({ ...wsCfg, otdrThresholds: { ...wsCfg.otdrThresholds, cable_loss_max_db_km: Number(e.target.value) || 0 } })}
+              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="text-xs text-neutral-500 block mb-1">Budget dB</label>
+            <input
+              type="number" step="0.5"
+              value={wsCfg.otdrThresholds.budget_max_db}
+              onChange={(e) => setWsCfg({ ...wsCfg, otdrThresholds: { ...wsCfg.otdrThresholds, budget_max_db: Number(e.target.value) || 0 } })}
+              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+            />
+          </div>
+        </div>
+        <div className="flex gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setWsCfg({ ...wsCfg, otdrThresholds: { ...DEFAULT_OTDR_THRESHOLDS } })}
+            className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 px-3 py-1.5 rounded text-xs"
+          >
+            Reset OTDR thresholds to client spec
+          </button>
+        </div>
+
+        <div className="pt-2 border-t border-neutral-800 space-y-2">
+          <div className="text-xs font-medium text-neutral-300">Stage dates (Plan / Design / Build / Test / Activate)</div>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            {(["plan", "design", "build", "test", "activate"] as const).map((k) => (
+              <div key={k}>
+                <label className="text-[10px] uppercase text-neutral-500 block mb-1">{k}</label>
+                <input
+                  type="date"
+                  value={wsCfg.stages[k] ?? ""}
+                  onChange={(e) => setWsCfg({ ...wsCfg, stages: { ...wsCfg.stages, [k]: e.target.value || undefined } })}
+                  className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1 text-xs"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+      
+      <section className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 space-y-3">
+        <h2 className="font-semibold">👷 Teams &amp; Crews</h2>
+        <p className="text-xs text-neutral-400">
+          Feeds Teams Active and Resource Allocation on the Dashboard. Roles: Build, Survey, Design, Test, Cabling.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <input
+            value={newTeamName}
+            onChange={(e) => setNewTeamName(e.target.value)}
+            placeholder="Team / crew name"
+            className="flex-1 min-w-[120px] bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+          />
+          <select
+            value={newTeamRole}
+            onChange={(e) => setNewTeamRole(e.target.value)}
+            className="bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+          >
+            {["Build", "Survey", "Design", "Test", "Cabling"].map((r) => (
+              <option key={r} value={r}>{r}</option>
+            ))}
+          </select>
+          <input
+            value={newTeamCrew}
+            onChange={(e) => setNewTeamCrew(e.target.value)}
+            placeholder="Crew / ref (optional)"
+            className="w-32 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              if (!newTeamName.trim()) return;
+              const t: TeamMember = {
+                id: `team-${Date.now()}`,
+                name: newTeamName.trim(),
+                role: newTeamRole,
+                crew: newTeamCrew.trim(),
+              };
+              setWsCfg({ ...wsCfg, teams: [...wsCfg.teams, t] });
+              setNewTeamName("");
+              setNewTeamCrew("");
+            }}
+            className="bg-blue-600 hover:bg-blue-500 px-3 py-1.5 rounded text-sm"
+          >
+            Add team
+          </button>
+        </div>
+        {wsCfg.teams.length > 0 ? (
+          <div className="space-y-1">
+            {wsCfg.teams.map((t) => (
+              <div key={t.id} className="flex items-center justify-between text-xs bg-neutral-800 rounded px-2 py-1.5">
+                <span>{t.name} · {t.role}{t.crew ? ` · ${t.crew}` : ""}</span>
+                <button
+                  type="button"
+                  onClick={() => setWsCfg({ ...wsCfg, teams: wsCfg.teams.filter((x) => x.id !== t.id) })}
+                  className="text-red-400 hover:text-red-300"
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-xs text-neutral-500">No teams yet. Add crews above, then tap Save All Settings.</div>
+        )}
       </section>
 
       <section className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 space-y-3">

@@ -17,6 +17,7 @@ import {
   SAMPLE_PHOTO_LON,
 } from "@/lib/sampleEvidence";
 import { saveOtdrSnapshot, loadStore } from "@/lib/store";
+import { loadWorkspaceConfig } from "@/lib/workspace";
 
 const LOCATION_MODE_KEY = "altnex.otdr.locationMode.v1";
 
@@ -87,7 +88,11 @@ export default function OtdrAuditor() {
       const res = await fetch("/api/parse-otdr", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ file_name: file.name, file_base64: b64 }),
+        body: JSON.stringify({
+          file_name: file.name,
+          file_base64: b64,
+          thresholds: loadWorkspaceConfig().otdrThresholds,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Parse failed");
@@ -281,6 +286,7 @@ export default function OtdrAuditor() {
         body: JSON.stringify({
           file_name: "SAMPLE_MIXED_PASS_FAIL.sor",
           file_base64: createSampleSorBase64(),
+          thresholds: loadWorkspaceConfig().otdrThresholds,
         }),
       });
       const data = await res.json();
@@ -381,7 +387,9 @@ export default function OtdrAuditor() {
 
       <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 space-y-3">
         <h2 className="text-lg font-semibold">OTDR Trace (.sor)</h2>
-        <p className="text-xs text-neutral-400">Telcordia SR-4731 parser. Splice losses evaluated against ≤ 0.10 dB, connectors ≤ 0.30 dB.</p>
+        <p className="text-xs text-neutral-400">
+          Telcordia SR-4731 parser. Client spec defaults (section 3.10): splice ≤ 0.30 dB, mated connector ≤ 0.50 dB, 1:8 splitter ≤ 11.0 dB, cable ≤ 0.25 dB/km, total optical budget ≤ 23.0 dB. Change per workspace in Settings.
+        </p>
 
         <input ref={sorInputRef} type="file" accept=".sor" className="hidden"
                onChange={(e) => { const f = e.target.files?.[0]; if (f) handleSorUpload(f); }} />
@@ -409,6 +417,11 @@ export default function OtdrAuditor() {
             <div className="text-xs text-neutral-400">
               Avg attenuation: {sorResult.optical_summary.avg_attenuation_db_km.toFixed(3)} dB/km · Blocks: {sorResult.blocks_found.join(", ")}
             </div>
+            {sorResult.budget && (
+              <div className={`text-xs rounded px-2 py-1.5 border ${sorResult.budget.within_budget ? "border-green-800 bg-green-950/20 text-green-300" : "border-red-800 bg-red-950/20 text-red-300"}`}>
+                Optical budget: {sorResult.budget.actual_loss_db.toFixed(2)} dB used of {sorResult.budget.max_loss_db.toFixed(0)} dB · {sorResult.budget.remaining_db.toFixed(2)} dB remaining · cable length {sorResult.budget.cable_length_km.toFixed(2)} km
+              </div>
+            )}
 
             <div>
               <div className="text-sm font-medium mb-2">Events ({sorResult.events.length})</div>
@@ -478,7 +491,7 @@ export default function OtdrAuditor() {
                 </span>
               ) : (
                 <span className="text-amber-300">
-                  ⚠️ No QGIS layer loaded yet. Upload one on the <a href="/" className="underline">THP page</a>, or switch to <button onClick={() => setMode("manual")} className="underline">Manual</button> mode.
+                  ⚠️ No QGIS layer loaded yet. Upload one on the <a href="/thp" className="underline">THP Progress page</a>, or switch to <button onClick={() => setMode("manual")} className="underline">Manual</button> mode.
                 </span>
               )}
             </div>

@@ -1,6 +1,8 @@
 import type { StoreSchema } from "./store";
 import type { CloudHistoryRow } from "./supabaseSync";
 import { getWorkspaceId } from "./settings";
+import { loadWorkspaceConfig, WorkspaceConfig, DEFAULT_WORKSPACE_CONFIG } from "./workspace";
+import { loadTasks, TaskItem } from "./tasks";
 
 export interface BackupPayload {
   version: number;
@@ -9,6 +11,8 @@ export interface BackupPayload {
   note: string;
   snapshots: StoreSchema;
   history: CloudHistoryRow[];
+  workspace_config?: WorkspaceConfig;
+  tasks?: TaskItem[];
 }
 
 export function buildBackup(store: StoreSchema, history: CloudHistoryRow[]): BackupPayload {
@@ -16,13 +20,21 @@ export function buildBackup(store: StoreSchema, history: CloudHistoryRow[]): Bac
   try {
     workspaceId = getWorkspaceId();
   } catch {}
+  let workspaceConfig = DEFAULT_WORKSPACE_CONFIG;
+  let tasks: TaskItem[] = [];
+  if (typeof window !== "undefined") {
+    workspaceConfig = loadWorkspaceConfig();
+    tasks = loadTasks();
+  }
   return {
-    version: 1,
+    version: 2,
     exported_at: new Date().toISOString(),
     workspace_id: workspaceId,
     note: "Secrets (Supabase anon key, Street Manager keys, LLM keys) are not included. Re-enter them from Settings after restoring.",
     snapshots: store,
     history,
+    workspace_config: workspaceConfig,
+    tasks,
   };
 }
 

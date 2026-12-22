@@ -11,6 +11,7 @@ import { parseDateOnly, todayDateOnly, calendarDaysBetween } from "@/lib/working
 import { saveThpSnapshot, loadStore } from "@/lib/store";
 import { pushSnapshot } from "@/lib/supabaseSync";
 import { detectAndConvertCoords } from "@/lib/osGrid";
+import { loadWorkspaceConfig } from "@/lib/workspace";
 
 function addDays(iso: string, days: number): string {
   const d = parseDateOnly(iso);
@@ -21,7 +22,11 @@ function addDays(iso: string, days: number): string {
 export default function ThpPage() {
   const [features, setFeatures] = useState<PremiseFeature[]>([]);
   const [fileName, setFileName] = useState("");
-  const [targetTHP, setTargetTHP] = useState(700);
+  const [targetTHP, setTargetTHP] = useState(() => {
+    if (typeof window === "undefined") return 700;
+    const cfg = loadWorkspaceConfig();
+    return cfg.sectorTargetThp || cfg.projectTargetThp || 700;
+  });
   const [sprintStart, setSprintStart] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 7);

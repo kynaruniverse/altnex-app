@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { loadWorkspaceConfig, WorkspaceConfig, DEFAULT_WORKSPACE_CONFIG } from "@/lib/workspace";
 
 type NavItem = { href: string; label: string; icon: string };
 
@@ -45,10 +46,18 @@ function NavLink({ item, active, onClick }: { item: NavItem; active: boolean; on
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [wsCfg, setWsCfg] = useState<WorkspaceConfig>(DEFAULT_WORKSPACE_CONFIG);
 
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    setWsCfg(loadWorkspaceConfig());
+    const onStorage = () => setWsCfg(loadWorkspaceConfig());
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   function isActive(href: string) {
     if (href === "/") return pathname === "/" || pathname === "/command-center";
@@ -139,9 +148,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <select
                 id="project-area"
                 className="bg-neutral-900 border border-neutral-700 rounded px-2 py-1.5 text-sm text-neutral-200"
-                defaultValue="default"
+                defaultValue="current"
               >
-                <option value="default">Current project</option>
+                <option value="current">
+                  {wsCfg.projectName} · {wsCfg.areaName}
+                </option>
               </select>
             </div>
 
