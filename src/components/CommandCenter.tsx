@@ -171,7 +171,7 @@ function saveSpend() {
             The Command Center aggregates data from all ALTNEX modules. Upload data to at least one module first:
           </p>
           <div className="flex flex-wrap justify-center gap-2">
-            <Link href="/" className="bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded text-sm">
+            <Link href="/thp" className="bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded text-sm">
               THP Progress →
             </Link>
             <Link href="/otdr-auditor" className="bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded text-sm">
@@ -345,7 +345,7 @@ function saveSpend() {
       <details className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
         <summary className="font-semibold cursor-pointer">🔌 Module Health</summary>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 mt-3">
-          <HealthRow label="THP Progress" snapshot={store.thp} href="/" />
+          <HealthRow label="THP Progress" snapshot={store.thp} href="/thp" />
           <HealthRow label="OTDR Audit" snapshot={store.otdr} href="/otdr-auditor" />
           <HealthRow label="Permits" snapshot={store.permits} href="/permit-sentinel" />
         </div>

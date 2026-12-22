@@ -7,11 +7,11 @@ test.describe("ALTNEX smoke tests", () => {
     await expect(page.locator("text=ALTNEX").first()).toBeVisible();
   });
 
-  test("all four routes render without page errors", async ({ page }) => {
+  test("all app routes render without page errors", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
 
-    for (const route of ["/", "/otdr-auditor", "/permit-sentinel", "/command-center"]) {
+    for (const route of ["/", "/thp", "/otdr-auditor", "/permit-sentinel", "/command-center", "/settings"]) {
       await page.goto(route);
       await page.waitForLoadState("networkidle");
       // innerText ignores <script> tags (Next.js embeds the 404 boundary template in the RSC payload)
@@ -27,7 +27,6 @@ test.describe("ALTNEX smoke tests", () => {
     await page.goto("/permit-sentinel");
     await page.getByRole("button", { name: /Load Sample/i }).click();
     await expect(page.locator("text=Total Permits")).toBeVisible();
-    // First table on the page is the Permits table (S74, FPN, NC tables come after)
     await expect(page.locator("table").first().locator("tbody tr")).toHaveCount(4);
     await expect(page.locator("text=Permits (4 / 4)")).toBeVisible();
     await expect(page.locator("text=A55 Blockages (3)")).toBeVisible();
@@ -50,7 +49,7 @@ test.describe("ALTNEX smoke tests", () => {
     await page.evaluate(() => localStorage.clear());
     await page.reload();
     await expect(page.locator("text=Get started")).toBeVisible();
-    await expect(page.getByRole("link", { name: /THP Progress/i })).toBeVisible();
+    await expect(page.locator("main").getByRole("link", { name: /THP Progress/i })).toBeVisible();
   });
 
   test("copilot: /help command responds in Command Center", async ({ page }) => {
