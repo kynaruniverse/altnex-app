@@ -1,0 +1,332 @@
+"use client";
+import "leaflet/dist/leaflet.css";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { loadStore } from "@/lib/store";
+import { loadMapData, MapData, EMPTY_MAP_DATA, MapPoint } from "@/lib/mapData";
+
+interface ThpPremise {
+  id: string;
+  lat: number;
+  lon: number;
+  street: string;
+  polygon: string;
+}
+
+interface Toggles {
+  thp: boolean;
+  premises: boolean;
+  chambers: boolean;
+  cable: boolean;
+  ducts: boolean;
+  blockages: boolean;
+  permits: boolean;
+  boundaries: boolean;
+}
+
+const DEFAULT_TOGGLES: Toggles = {
+  thp: true,
+  premises: true,
+  chambers: true,
+  cable: true,
+  ducts: true,
+  blockages: true,
+  permits: true,
+  boundaries: true,
+};
+
+const LAYER_META: Array<{ key: keyof Toggles; label: string; color: string }> = [
+  { key: "thp", label: "THP premises", color: "#D4A24E" },
+  { key: "premises", label: "Premises", color: "#22c55e" },
+  { key: "chambers", label: "Chambers / poles", color: "#e2e8f0" },
+  { key: "cable", label: "Fibre cable", color: "#facc15" },
+  { key: "ducts", label: "Ducts", color: "#60a5fa" },
+  { key: "blockages", label: "Blockages", color: "#ef4444" },
+  { key: "permits", label: "Permits", color: "#fb923c" },
+  { key: "boundaries", label: "Boundaries", color: "#a78bfa" },
+];
+
+function esc(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function premiseColor(status?: string): string {
+  const s = (status || "").toLowerCase();
+  if (s.includes("as built") || s.includes("as-built") || s.includes("in use") || s.includes("ready") || s.includes("rfs") || s === "334130" || s === "14601") return "#22c55e";
+  if (s.includes("build") || s === "334150") return "#f59e0b";
+  if (s.includes("plan") || s === "14621") return "#3b82f6";
+  return "#94a3b8";
+}
+
+function popupHtml(p: MapPoint): string {
+  const lines: string[] = [];
+  if (p.label) lines.push(`<div style="font-weight:600">${esc(p.label)}</div>`);
+  if (p.status) lines.push(`<div>Status: ${esc(p.status)}</div>`);
+  if (p.props) {
+    for (const [k, v] of Object.entries(p.props)) {
+      if (k === "ASSET_ADDRESS") continue;
+      lines.push(`<div style="font-size:11px;color:#a3a3a3">${esc(k)}: ${esc(String(v))}</div>`);
+    }
+  }
+  return lines.join("") || esc(p.layer);
+}
+
+export default function MapPanel({ heightClass = "h-72" }: { heightClass?: string }) {
+  const [mapData, setMapData] = useState<MapData>(EMPTY_MAP_DATA);
+  const [premises, setPremises] = useState<ThpPremise[]>([]);
+  const [toggles, setToggles] = useState<Toggles>(DEFAULT_TOGGLES);
+  const [leafletReady, setLeafletReady] = useState(false);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<any>(null);
+  const layerRef = useRef<any>(null);
+  const LRef = useRef<any>(null);
+  const lastFitRef = useRef<string>("");
+
+  useEffect(() => {
+    function load() {
+      try {
+        setPremises(((loadStore().thp?.premises ?? []) as ThpPremise[]).slice(0, 2000));
+      } catch {
+        setPremises([]);
+      }
+      setMapData(loadMapData());
+    }
+    load();
+    const onStorage = (e: StorageEvent) => {
+      if (!e.key || e.key.startsWith("altnex.")) load();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  const counts = useMemo(() => {
+    const c: Record<keyof Toggles, number> = {
+      thp: premises.length,
+      premises: 0,
+      chambers: 0,
+      cable: 0,
+      ducts: 0,
+      blockages: 0,
+      permits: 0,
+      boundaries: 0,
+    };
+    for (const p of mapData.points) {
+      if (p.kind === "premise") c.premises++;
+      else if (p.kind === "chamber" || p.kind === "pole") c.chambers++;
+      else if (p.kind === "blockage") c.blockages++;
+      else if (p.kind === "permit") c.permits++;
+    }
+    for (const l of mapData.lines) {
+      if (l.kind === "cable") c.cable++;
+      else if (l.kind === "duct") c.ducts++;
+    }
+    c.boundaries = mapData.polygons.length;
+    return c;
+  }, [mapData, premises]);
+
+  const hasGeo = counts.thp + counts.premises + counts.chambers + counts.cable + counts.ducts + counts.blockages + counts.permits + counts.boundaries > 0;
+
+  useEffect(() => {
+    if (!hasGeo || mapRef.current) return;
+    let cancelled = false;
+    (async () => {
+      const mod: any = await import("leaflet");
+      const L: any = mod.default ?? mod;
+      if (cancelled || !containerRef.current || mapRef.current) return;
+      const map = L.map(containerRef.current, {
+        zoomControl: true,
+        scrollWheelZoom: false,
+        attributionControl: true,
+      });
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+        attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+        subdomains: "abcd",
+        maxZoom: 20,
+      }).addTo(map);
+      map.setView([52.2, -0.1], 6);
+      mapRef.current = map;
+      LRef.current = L;
+      layerRef.current = L.layerGroup().addTo(map);
+      setLeafletReady(true);
+      setTimeout(() => {
+        try { map.invalidateSize(); } catch {}
+      }, 50);
+    })();
+    return () => { cancelled = true; };
+  }, [hasGeo]);
+
+  useEffect(() => {
+    if (!leafletReady || !mapRef.current || !layerRef.current || !LRef.current) return;
+    const L = LRef.current;
+    const group = layerRef.current;
+    group.clearLayers();
+    const bounds = L.latLngBounds([]);
+
+    if (toggles.thp) {
+      for (const p of premises) {
+        const m = L.circleMarker([p.lat, p.lon], {
+          radius: 4,
+          color: "#D4A24E",
+          fillColor: "#D4A24E",
+          fillOpacity: 0.85,
+          weight: 1,
+        });
+        m.bindPopup(`<div style="font-weight:600">${esc(p.street || p.id || "Premise")}</div><div style="font-size:11px;color:#a3a3a3">THP premise${p.polygon ? ` · ${esc(p.polygon)}` : ""}</div>`);
+        m.addTo(group);
+        bounds.extend([p.lat, p.lon]);
+      }
+    }
+
+    for (const p of mapData.points) {
+      if (p.kind === "premise") {
+        if (!toggles.premises) continue;
+        const m = L.circleMarker([p.lat, p.lon], {
+          radius: 4,
+          color: premiseColor(p.status),
+          fillColor: premiseColor(p.status),
+          fillOpacity: 0.85,
+          weight: 1,
+        });
+        m.bindPopup(popupHtml(p));
+        m.addTo(group);
+        bounds.extend([p.lat, p.lon]);
+      } else if (p.kind === "chamber" || p.kind === "pole") {
+        if (!toggles.chambers) continue;
+        const m = L.circleMarker([p.lat, p.lon], {
+          radius: 3,
+          color: "#e2e8f0",
+          fillColor: "#cbd5e1",
+          fillOpacity: 0.8,
+          weight: 1,
+        });
+        m.bindPopup(popupHtml(p));
+        m.addTo(group);
+        bounds.extend([p.lat, p.lon]);
+      } else if (p.kind === "blockage") {
+        if (!toggles.blockages) continue;
+        const m = L.circleMarker([p.lat, p.lon], {
+          radius: 5,
+          color: "#ef4444",
+          fillColor: "#ef4444",
+          fillOpacity: 0.8,
+          weight: 1,
+        });
+        m.bindPopup(popupHtml(p));
+        m.addTo(group);
+        bounds.extend([p.lat, p.lon]);
+      } else if (p.kind === "permit") {
+        if (!toggles.permits) continue;
+        const m = L.circleMarker([p.lat, p.lon], {
+          radius: 4,
+          color: "#fb923c",
+          fillColor: "#fb923c",
+          fillOpacity: 0.85,
+          weight: 1,
+        });
+        m.bindPopup(popupHtml(p));
+        m.addTo(group);
+        bounds.extend([p.lat, p.lon]);
+      }
+    }
+
+    if (toggles.cable) {
+      for (const l of mapData.lines) {
+        if (l.kind !== "cable" || l.coords.length < 2) continue;
+        const line = L.polyline(l.coords, { color: "#facc15", weight: 2, opacity: 0.8 });
+        if (l.label) line.bindPopup(esc(l.label));
+        line.addTo(group);
+        bounds.extend(l.coords);
+      }
+    }
+    if (toggles.ducts) {
+      for (const l of mapData.lines) {
+        if (l.kind !== "duct" || l.coords.length < 2) continue;
+        const line = L.polyline(l.coords, { color: "#60a5fa", weight: 1, opacity: 0.55 });
+        if (l.label) line.bindPopup(esc(l.label));
+        line.addTo(group);
+        bounds.extend(l.coords);
+      }
+    }
+    if (toggles.boundaries) {
+      for (const poly of mapData.polygons) {
+        if (poly.rings.length === 0) continue;
+        const shape = L.polygon(poly.rings, {
+          color: "#a78bfa",
+          weight: 1,
+          fillColor: "#a78bfa",
+          fillOpacity: 0.05,
+        });
+        if (poly.label) shape.bindPopup(esc(poly.label));
+        shape.addTo(group);
+        bounds.extend(poly.rings.flat());
+      }
+    }
+
+    const fitKey = `${mapData.imported_at}|${premises.length}`;
+    if (bounds.isValid() && lastFitRef.current !== fitKey) {
+      lastFitRef.current = fitKey;
+      try {
+        mapRef.current.fitBounds(bounds.pad(0.08), { maxZoom: 17 });
+      } catch {}
+    }
+  }, [leafletReady, mapData, premises, toggles]);
+
+  useEffect(() => {
+    return () => {
+      if (mapRef.current) {
+        try { mapRef.current.remove(); } catch {}
+        mapRef.current = null;
+        layerRef.current = null;
+        LRef.current = null;
+      }
+    };
+  }, []);
+
+  if (!hasGeo) {
+    return (
+      <div className={`bg-neutral-950 border border-neutral-800 rounded-lg flex flex-col items-center justify-center text-center p-4 ${heightClass}`}>
+        <div className="text-2xl mb-1">🗺️</div>
+        <div className="text-sm font-medium text-neutral-300">No map geometry loaded yet</div>
+        <p className="text-xs text-neutral-500 mt-1 max-w-md">
+          Upload QGIS on THP Progress for premises, or import a GeoPackage on{" "}
+          <Link href="/build-plan" className="text-gold underline">Build Plan</Link>{" "}
+          (premises, chambers, fibre cable, blockages).
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5">
+        {LAYER_META.map((m) => {
+          const c = counts[m.key];
+          if (!c) return null;
+          const active = toggles[m.key];
+          return (
+            <button
+              key={m.key}
+              type="button"
+              onClick={() => setToggles((prev) => ({ ...prev, [m.key]: !prev[m.key] }))}
+              className={`flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded border ${
+                active ? "bg-neutral-800 border-neutral-700 text-neutral-200" : "bg-neutral-950 border-neutral-800 text-neutral-500"
+              }`}
+            >
+              <span className="inline-block w-2 h-2 rounded-full" style={{ background: m.color, opacity: active ? 1 : 0.35 }} />
+              {m.label} ({c})
+            </button>
+          );
+        })}
+      </div>
+      <div className={`relative rounded-lg overflow-hidden border border-neutral-800 bg-neutral-950 ${heightClass}`}>
+        <div ref={containerRef} className="absolute inset-0" />
+      </div>
+      {mapData.source && (
+        <div className="text-[10px] text-neutral-500">
+          Source: {mapData.source} · imported {new Date(mapData.imported_at).toLocaleString("en-GB")}
+        </div>
+      )}
+    </div>
+  );
+}

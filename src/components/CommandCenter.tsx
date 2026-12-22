@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   Home,
   Layers,
@@ -48,6 +49,8 @@ import { loadWorkspaceConfig, WorkspaceConfig, DEFAULT_WORKSPACE_CONFIG } from "
 import { loadTasks, TaskItem } from "@/lib/tasks";
 import BriefingCard from "./BriefingCard";
 import CopilotChat from "./CopilotChat";
+
+const MapPanel = dynamic(() => import("./MapPanel"), { ssr: false });
 
 export default function CommandCenter() {
   const [store, setStore] = useState<StoreSchema>({ thp: null, otdr: null, permits: null });
@@ -393,32 +396,11 @@ export default function CommandCenter() {
                       FTTP rollout progress, live build areas and network footprint
                     </p>
                   </div>
-                  <span className="text-[11px] px-2 py-0.5 rounded bg-neutral-800 border border-neutral-700 text-neutral-300">
-                    Build status
-                  </span>
+                  <Link href="/build-plan" className="text-[11px] px-2 py-0.5 rounded bg-neutral-800 border border-neutral-700 text-neutral-300 hover:text-gold">
+                    Import GPKG →
+                  </Link>
                 </div>
-                <div className="bg-neutral-950 border border-neutral-800 rounded-lg h-56 flex flex-col items-center justify-center text-center p-4">
-                  <div className="text-2xl mb-1">🗺️</div>
-                  {store.thp ? (
-                    <>
-                      <div className="text-sm font-medium text-neutral-200">
-                        {store.thp.premises?.length
-                          ? `${store.thp.premises.length.toLocaleString()} geocoded premises loaded`
-                          : `${store.thp.streets.length} streets · ${store.thp.polygons.length} polygons loaded`}
-                      </div>
-                      <p className="text-xs text-neutral-500 mt-1 max-w-md">
-                        Interactive Leaflet map + GPKG layer plot (premises, chambers, fibre cable, blockages) lands in Base 2 pass 3.
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <div className="text-sm font-medium text-neutral-300">No QGIS geometry loaded yet</div>
-                      <p className="text-xs text-neutral-500 mt-1 max-w-md">
-                        Upload QGIS on THP Progress (or wait for GPKG parser in Base 2 pass 3) to preview network layers here.
-                      </p>
-                    </>
-                  )}
-                </div>
+                <MapPanel heightClass="h-72" />
               </div>
 
               <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
