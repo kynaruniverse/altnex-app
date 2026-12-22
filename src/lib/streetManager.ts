@@ -172,6 +172,7 @@ export function parsePermitsCSV(content: string): Permit[] {
       traffic_management_type: pick(row, ["trafficmanagementtype", "tmtype", "trafficmanagement"]),
       proposed_start_date: parseDate(pick(row, ["proposedstartdate", "startdate", "start"])),
       proposed_end_date: parseDate(pick(row, ["proposedenddate", "enddate", "end"])),
+      reasonable_period_end_date: parseDate(pick(row, ["reasonableperiodenddate", "reasonableenddate", "reasonableperiodend", "s74reasonableperiodenddate"])) || undefined,
       work_status: pick(row, ["workstatus", "status"]),
       a55_blockage_ref: pick(row, ["a55reference", "a55ref", "a55blockageref", "a55blockagereference"]) || undefined,
       eastings: isFinite(east) && east > 0 ? east : undefined,
@@ -231,12 +232,15 @@ function statusPhase(status: string): "ACTIVE" | "COMPLETED" | "SCHEDULED" | "CA
 
 /** Permits that evaluatePermit() skips because no readable end date was found (cancelled permits excluded). */
 export function permitsMissingEndDate(permits: Permit[]): Permit[] {
-  return permits.filter((p) => !p.proposed_end_date && statusPhase(p.work_status) !== "CANCELLED");
+  return permits.filter(
+    (p) => !p.proposed_end_date && !p.reasonable_period_end_date && statusPhase(p.work_status) !== "CANCELLED"
+  );
 }
 
 export function evaluatePermit(permit: Permit, today: Date = new Date()): PermitRisk {
   const todayD = todayDateOnly(today);
-  const end = permit.proposed_end_date ? parseDateOnly(permit.proposed_end_date) : null;
+  const endDate = permit.reasonable_period_end_date || permit.proposed_end_date;
+  const end = endDate ? parseDateOnly(endDate) : null;
   const rate = dailyRate(permit.road_category);
   const phase = statusPhase(permit.work_status);
 
@@ -473,6 +477,9 @@ export function normalizePermitFromApi(raw: Record<string, unknown>): Permit {
     traffic_management_type: String(raw.traffic_management_type ?? "").trim(),
     proposed_start_date: String(raw.proposed_start_date ?? "").slice(0, 10),
     proposed_end_date: String(raw.proposed_end_date ?? "").slice(0, 10),
+    reasonable_period_end_date: raw.reasonable_period_end_date
+      ? String(raw.reasonable_period_end_date).slice(0, 10)
+      : undefined,
     work_status: String(raw.work_status ?? "").trim(),
     a55_blockage_ref: raw.a55_blockage_ref ? String(raw.a55_blockage_ref).trim() : undefined,
     eastings: Number.isFinite(east) && east > 0 ? east : undefined,

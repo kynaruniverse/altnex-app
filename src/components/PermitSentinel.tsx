@@ -495,7 +495,7 @@ export default function PermitSentinel() {
                   <th className="text-left py-2">Reference</th>
                   <th className="text-left py-2">Street</th>
                   <th className="text-left py-2">Status</th>
-                  <th className="text-right py-2">Ends</th>
+                  <th className="text-right py-2" title="Reasonable period end date when present, otherwise proposed end date">S74 end</th>
                   <th className="text-right py-2">Days</th>
                   <th className="text-right py-2">Rate</th>
                   <th className="text-right py-2">Exposure</th>
@@ -503,12 +503,24 @@ export default function PermitSentinel() {
                 </tr>
               </thead>
               <tbody>
-                {filteredRisks.map((pr) => (
+                {filteredRisks.map((pr) => {
+                  const effectiveEnd = pr.permit.reasonable_period_end_date || pr.permit.proposed_end_date;
+                  const showProposed = Boolean(
+                    pr.permit.reasonable_period_end_date &&
+                    pr.permit.proposed_end_date &&
+                    pr.permit.reasonable_period_end_date !== pr.permit.proposed_end_date
+                  );
+                  return (
                   <tr key={pr.permit.permit_reference} className="border-b border-neutral-900 hover:bg-neutral-800/40">
                     <td className="py-2 font-mono text-[11px]">{pr.permit.permit_reference}</td>
                     <td className="py-2">{pr.permit.street_name || "-"}</td>
                     <td className="py-2 text-neutral-400">{pr.permit.work_status}</td>
-                    <td className="py-2 text-right">{pr.permit.proposed_end_date || "-"}</td>
+                    <td className="py-2 text-right">
+                      {effectiveEnd || "-"}
+                      {showProposed && (
+                        <div className="text-[10px] text-neutral-500">prop {pr.permit.proposed_end_date}</div>
+                      )}
+                    </td>
                     <td className={`py-2 text-right ${pr.days_remaining < 0 ? "text-red-400 font-bold" : pr.days_remaining <= 3 ? "text-amber-400" : ""}`}>
                       {pr.risk_level === "IGNORE" ? "—" : pr.days_remaining}
                     </td>
@@ -518,7 +530,8 @@ export default function PermitSentinel() {
                     </td>
                     <td className="py-2 pl-3"><RiskBadge level={pr.risk_level} /></td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

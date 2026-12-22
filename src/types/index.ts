@@ -92,6 +92,7 @@ export interface Permit {
   traffic_management_type: string;
   proposed_start_date: string; // ISO
   proposed_end_date: string;   // ISO
+  reasonable_period_end_date?: string; // ISO. S74 overrun trigger; falls back to proposed_end_date when absent
   work_status: string;
   a55_blockage_ref?: string;
   eastings?: number;
