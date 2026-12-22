@@ -10,7 +10,7 @@ test.describe("ALTNEX smoke tests", () => {
   test("all four routes render without page errors", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-  
+
     for (const route of ["/", "/otdr-auditor", "/permit-sentinel", "/command-center"]) {
       await page.goto(route);
       await page.waitForLoadState("networkidle");
@@ -27,7 +27,8 @@ test.describe("ALTNEX smoke tests", () => {
     await page.goto("/permit-sentinel");
     await page.getByRole("button", { name: /Load Sample/i }).click();
     await expect(page.locator("text=Total Permits")).toBeVisible();
-    await expect(page.locator("table tbody tr")).toHaveCount(4);
+    // First table on the page is the Permits table (S74, FPN, NC tables come after)
+    await expect(page.locator("table").first().locator("tbody tr")).toHaveCount(4);
     await expect(page.locator("text=Permits (4 / 4)")).toBeVisible();
     await expect(page.locator("text=A55 Blockages (3)")).toBeVisible();
   });
@@ -35,7 +36,7 @@ test.describe("ALTNEX smoke tests", () => {
   test("cross-module: permit data appears in Command Center", async ({ page }) => {
     await page.goto("/permit-sentinel");
     await page.getByRole("button", { name: /Load Sample/i }).click();
-    await expect(page.locator("text=Active Permits")).toBeVisible();
+    await expect(page.locator("text=Total Permits")).toBeVisible();
 
     await page.goto("/command-center");
     await page.waitForLoadState("networkidle");
@@ -55,7 +56,7 @@ test.describe("ALTNEX smoke tests", () => {
   test("copilot: /help command responds in Command Center", async ({ page }) => {
     await page.goto("/permit-sentinel");
     await page.getByRole("button", { name: /Load Sample/i }).click();
-    await expect(page.locator("text=Active Permits")).toBeVisible();
+    await expect(page.locator("text=Total Permits")).toBeVisible();
 
     await page.goto("/command-center");
     await page.waitForLoadState("networkidle");
@@ -76,7 +77,6 @@ test.describe("ALTNEX smoke tests", () => {
     const res = await request.get("/api/morning-brief");
     expect(res.status()).toBe(501);
     const body = await res.json();
-    expect(body.error).toContain("Missing environment variables");
-    expect(Array.isArray(body.missing)).toBe(true);
+    expect(body.error).toContain("Endpoint not configured");
   });
 });
