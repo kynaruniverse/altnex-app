@@ -243,7 +243,7 @@ export default function CommandCenter() {
               icon={<Layers className="w-4 h-4 text-gold" />}
               label="Live Builds"
               value={liveBuilds !== null ? liveBuilds.toLocaleString() : "-"}
-              sub={store.permits ? `${liveBuilds} permits tracked` : "No permit data"}
+              sub={store.permits ? `${liveBuilds} permit records` : "No permit data"}
               tone={store.permits ? "ok" : "neutral"}
             />
             <KpiCard
