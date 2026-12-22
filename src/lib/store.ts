@@ -113,7 +113,7 @@ export function recordSnapshotHistory(module: "thp" | "otdr" | "permits", data: 
     const now = Date.now();
     const changed = !last || last.fingerprint !== fp;
     const cooled = !last || now - last.ts > HISTORY_COOLDOWN_MS;
-    if (!changed && !cooled) return;
+    if (last && (!changed || !cooled)) return;
     state[module] = { fingerprint: fp, ts: now };
     localStorage.setItem(HISTORY_LAST_KEY, JSON.stringify(state));
     void pushSnapshotHistory(module, data);
