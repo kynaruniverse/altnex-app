@@ -405,6 +405,13 @@ export interface ExtractResult {
   warnings: string[];
 }
 
+function pointKind(kind: LayerKind): MapPoint["kind"] {
+  if (kind === "premise" || kind === "chamber" || kind === "pole" || kind === "blockage" || kind === "permit") {
+    return kind;
+  }
+  return "other";
+}
+
 export function extractMapDataFromDb(
   db: any,
   layers: GpkgLayerInfo[],
@@ -445,7 +452,7 @@ export function extractMapDataFromDb(
           const status = layer.kind === "premise" ? premiseStatus(props) : undefined;
           points.push({
             layer: layer.prefix,
-            kind: layer.kind === "other" ? "other" : layer.kind,
+            kind: pointKind(layer.kind),
             lat,
             lon,
             label,
@@ -458,7 +465,7 @@ export function extractMapDataFromDb(
             const [lat, lon] = gridToLatLon(c[0], c[1], parsed.srs_id || layer.srsId);
             points.push({
               layer: layer.prefix,
-              kind: layer.kind === "other" ? "other" : layer.kind,
+              kind: pointKind(layer.kind),
               lat,
               lon,
               label,

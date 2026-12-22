@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import PageIntro from "./PageIntro";
 import MapPanel from "./MapPanel";
@@ -20,7 +20,14 @@ export default function BuildPlan() {
   const [db, setDb] = useState<any>(null);
   const [fileName, setFileName] = useState("");
   const [imported, setImported] = useState<MapData | null>(null);
+  const [existing, setExisting] = useState<MapData | null>(null);
   const [saveMsg, setSaveMsg] = useState("");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const data = loadMapData();
+    setExisting(data.imported_at ? data : null);
+  }, []);
 
   async function handleFile(file: File) {
     setLoading(true);
@@ -83,11 +90,11 @@ export default function BuildPlan() {
     if (!confirm("Clear imported GeoPackage map data from this browser?")) return;
     clearMapData();
     setImported(null);
+    setExisting(null);
     setSaveMsg("Map data cleared.");
   }
 
-  const existing = typeof window !== "undefined" ? loadMapData() : null;
-  const preview = imported ?? (existing && existing.imported_at ? existing : null);
+  const preview = imported ?? existing;
 
   return (
     <div className="space-y-6">
