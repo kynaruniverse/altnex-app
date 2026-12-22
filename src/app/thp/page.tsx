@@ -22,11 +22,13 @@ function addDays(iso: string, days: number): string {
 export default function ThpPage() {
   const [features, setFeatures] = useState<PremiseFeature[]>([]);
   const [fileName, setFileName] = useState("");
-  const [targetTHP, setTargetTHP] = useState(() => {
-    if (typeof window === "undefined") return 700;
+  const [targetTHP, setTargetTHP] = useState(700);
+
+  useEffect(() => {
     const cfg = loadWorkspaceConfig();
-    return cfg.sectorTargetThp || cfg.projectTargetThp || 700;
-  });
+    const t = cfg.sectorTargetThp || cfg.projectTargetThp || 700;
+    if (t) setTargetTHP(t);
+  }, []);
   const [sprintStart, setSprintStart] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 7);
