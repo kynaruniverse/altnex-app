@@ -3,6 +3,8 @@ import { getWorkspaceId } from "./settings";
 
 const HISTORY_LAST_KEY = "altnex._history_last_v1";
 const HISTORY_COOLDOWN_MS = 5 * 60 * 1000;
+let historyTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingHistory: { module: "thp" | "otdr" | "permits"; data: unknown } | null = null;
 
 const MIGRATION_FLAG = "altnex._migrated_v2";
 const LEGACY = {
@@ -105,19 +107,26 @@ function historyFingerprint(module: "thp" | "otdr" | "permits", data: unknown): 
 
 export function recordSnapshotHistory(module: "thp" | "otdr" | "permits", data: unknown) {
   if (typeof window === "undefined") return;
-  try {
-    const raw = localStorage.getItem(HISTORY_LAST_KEY);
-    const state: Record<string, { fingerprint: string; ts: number }> = raw ? JSON.parse(raw) : {};
-    const fp = historyFingerprint(module, data);
-    const last = state[module];
-    const now = Date.now();
-    const changed = !last || last.fingerprint !== fp;
-    const cooled = !last || now - last.ts > HISTORY_COOLDOWN_MS;
-    if (last && (!changed || !cooled)) return;
-    state[module] = { fingerprint: fp, ts: now };
-    localStorage.setItem(HISTORY_LAST_KEY, JSON.stringify(state));
-    void pushSnapshotHistory(module, data);
-  } catch {}
+  pendingHistory = { module, data };
+  if (historyTimer) clearTimeout(historyTimer);
+  historyTimer = setTimeout(() => {
+    if (!pendingHistory) return;
+    const { module: m, data: d } = pendingHistory;
+    pendingHistory = null;
+    try {
+      const raw = localStorage.getItem(HISTORY_LAST_KEY);
+      const state: Record<string, { fingerprint: string; ts: number }> = raw ? JSON.parse(raw) : {};
+      const fp = historyFingerprint(m, d);
+      const last = state[m];
+      const now = Date.now();
+      const changed = !last || last.fingerprint !== fp;
+      const cooled = !last || now - last.ts > HISTORY_COOLDOWN_MS;
+      if (!changed && !cooled) return;
+      state[m] = { fingerprint: fp, ts: now };
+      localStorage.setItem(HISTORY_LAST_KEY, JSON.stringify(state));
+      void pushSnapshotHistory(m, d);
+    } catch {}
+  }, 1000);
 }
 
 function safeParse<T>(raw: string | null): T | null {
