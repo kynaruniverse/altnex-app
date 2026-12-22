@@ -39,3 +39,31 @@ create policy "altnex_by_workspace_header" on public.altnex_snapshots
   with check (
     workspace_id = (current_setting('request.headers', true)::json->>'x-workspace-id')
   );
+  
+
+-- Snapshot history (append-only). Powers deltas, Rollout Progress chart, Activity Feed.
+-- History rows accumulate; main snapshots table stays one row per (workspace, module).
+create table if not exists public.altnex_snapshot_history (
+  id bigserial primary key,
+  workspace_id text not null,
+  module text not null check (module in ('thp', 'otdr', 'permits')),
+  data jsonb not null,
+  captured_at timestamptz not null default now()
+);
+
+create index if not exists idx_altnex_history_workspace_module_time
+  on public.altnex_snapshot_history (workspace_id, module, captured_at desc);
+
+alter table public.altnex_snapshot_history enable row level security;
+
+drop policy if exists "altnex_history_by_workspace_header" on public.altnex_snapshot_history;
+
+create policy "altnex_history_by_workspace_header" on public.altnex_snapshot_history
+  for all
+  to anon
+  using (
+    workspace_id = (current_setting('request.headers', true)::json->>'x-workspace-id')
+  )
+  with check (
+    workspace_id = (current_setting('request.headers', true)::json->>'x-workspace-id')
+  );  

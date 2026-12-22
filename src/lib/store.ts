@@ -1,5 +1,8 @@
-import { pushSnapshot, fetchSnapshots } from "./supabaseSync";
+import { pushSnapshot, fetchSnapshots, pushSnapshotHistory } from "./supabaseSync";
 import { getWorkspaceId } from "./settings";
+
+const HISTORY_LAST_KEY = "altnex._history_last_v1";
+const HISTORY_COOLDOWN_MS = 5 * 60 * 1000;
 
 const MIGRATION_FLAG = "altnex._migrated_v2";
 const LEGACY = {
@@ -91,6 +94,32 @@ export interface StoreSchema {
   permits: PermitsSnapshot | null;
 }
 
+function historyFingerprint(module: "thp" | "otdr" | "permits", data: unknown): string {
+  const d = data as Record<string, unknown> | null;
+  if (!d) return "";
+  if (module === "thp") return `${d.completed_thp ?? ""}|${d.target_thp ?? ""}`;
+  if (module === "permits") return `${d.total_permits ?? ""}|${d.critical ?? ""}|${d.high ?? ""}|${d.total_exposure ?? ""}`;
+  if (module === "otdr") return `${d.files_audited ?? ""}|${d.files_passed ?? ""}|${d.files_failed ?? ""}`;
+  return "";
+}
+
+export function recordSnapshotHistory(module: "thp" | "otdr" | "permits", data: unknown) {
+  if (typeof window === "undefined") return;
+  try {
+    const raw = localStorage.getItem(HISTORY_LAST_KEY);
+    const state: Record<string, { fingerprint: string; ts: number }> = raw ? JSON.parse(raw) : {};
+    const fp = historyFingerprint(module, data);
+    const last = state[module];
+    const now = Date.now();
+    const changed = !last || last.fingerprint !== fp;
+    const cooled = !last || now - last.ts > HISTORY_COOLDOWN_MS;
+    if (!changed && !cooled) return;
+    state[module] = { fingerprint: fp, ts: now };
+    localStorage.setItem(HISTORY_LAST_KEY, JSON.stringify(state));
+    void pushSnapshotHistory(module, data);
+  } catch {}
+}
+
 function safeParse<T>(raw: string | null): T | null {
   if (!raw) return null;
   try {
@@ -105,6 +134,7 @@ export function saveThpSnapshot(s: ThpSnapshot, opts?: { cloud?: boolean }) {
   try {
     localStorage.setItem(key("thp"), JSON.stringify(s));
     if (opts?.cloud !== false) void pushSnapshot("thp", s);
+    recordSnapshotHistory("thp", s);
   } catch {}
 }
 
@@ -113,6 +143,7 @@ export function saveOtdrSnapshot(s: OtdrSnapshot) {
   try {
     localStorage.setItem(key("otdr"), JSON.stringify(s));
     void pushSnapshot("otdr", s);
+    recordSnapshotHistory("otdr", s);
   } catch {}
 }
 
@@ -121,6 +152,7 @@ export function savePermitsSnapshot(s: PermitsSnapshot) {
   try {
     localStorage.setItem(key("permits"), JSON.stringify(s));
     void pushSnapshot("permits", s);
+    recordSnapshotHistory("permits", s);
   } catch {}
 }
 

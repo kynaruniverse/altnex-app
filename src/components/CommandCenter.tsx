@@ -14,10 +14,12 @@ import {
   TrendingUp,
   PieChart,
   Activity,
+  Clock,
   RefreshCw,
   Download,
   Trash2,
   ArrowRight,
+  Save,
 } from "lucide-react";
 import {
   loadStore,
@@ -29,11 +31,25 @@ import {
 } from "@/lib/store";
 import { generateBriefing } from "@/lib/briefing";
 import { generateMetricsCSV, downloadCSV } from "@/lib/powerbi";
+import {
+  fetchSnapshotHistory,
+  type CloudHistoryRow,
+} from "@/lib/supabaseSync";
+import {
+  deltaPercent,
+  findBaseline,
+  rolloutProgressSeries,
+  activityFeed,
+  type Delta,
+  type RolloutPoint,
+} from "@/lib/deriveKpis";
+import { downloadBackup } from "@/lib/backup";
 import BriefingCard from "./BriefingCard";
 import CopilotChat from "./CopilotChat";
 
 export default function CommandCenter() {
   const [store, setStore] = useState<StoreSchema>({ thp: null, otdr: null, permits: null });
+  const [history, setHistory] = useState<CloudHistoryRow[]>([]);
   const [refreshedAt, setRefreshedAt] = useState<Date>(() => new Date());
   const [mounted, setMounted] = useState(false);
   const [spendInput, setSpendInput] = useState<string>("");
@@ -61,12 +77,19 @@ export default function CommandCenter() {
     setRefreshedAt(new Date());
   }
 
+  function refreshHistory() {
+    void fetchSnapshotHistory().then((rows) => {
+      if (rows) setHistory(rows);
+    });
+  }
+
   useEffect(() => {
     refresh();
     setMounted(true);
     void syncStoreFromSupabase().then((r) => {
       if (r.ok) refresh();
     });
+    refreshHistory();
     const handler = (e: StorageEvent) => {
       if (e.key?.startsWith("altnex.")) refresh();
     };
@@ -74,10 +97,19 @@ export default function CommandCenter() {
     return () => window.removeEventListener("storage", handler);
   }, []);
 
+  function handleRefresh() {
+    refresh();
+    refreshHistory();
+  }
+
   function handleExport() {
     const csv = generateMetricsCSV(store);
     const ts = new Date().toISOString().split("T")[0];
     downloadCSV(csv, `altnex-metrics-${ts}.csv`);
+  }
+
+  function handleBackup() {
+    downloadBackup(store, history);
   }
 
   function handleClearAll() {
@@ -89,7 +121,7 @@ export default function CommandCenter() {
   const briefing = generateBriefing(store);
   const hasAnyData = store.thp !== null || store.otdr !== null || store.permits !== null;
 
-  // Compliance summary (real S74 charges, FPN fines, non-compliance records)
+  // Compliance summary
   const compliance = store.permits
     ? {
         s74Count: store.permits.s74_count ?? 0,
@@ -104,19 +136,36 @@ export default function CommandCenter() {
     ? compliance.s74Count + compliance.fpnCount + compliance.ncCount
     : 0;
 
-  // Mockup KPI values (derived from existing snapshots, no fake live data)
+  // KPI values
   const homesPassed = store.thp ? store.thp.completed_thp : null;
   const targetThp = store.thp?.target_thp ?? 700;
   const liveBuilds = store.permits?.total_permits ?? null;
-
   const blockersCount = store.permits || store.otdr
     ? (store.permits?.critical ?? 0) +
       (store.permits?.blockages_overdue_a55b ?? 0) +
       (store.otdr?.files_failed ?? 0) +
       (compliance?.fpnOpen ?? 0)
     : null;
-
   const completionRate = store.thp ? store.thp.percent_complete : null;
+
+  // Deltas vs baseline (uses THP and Permits history)
+  const baselineThp = findBaseline(history, "thp");
+  const baselinePermits = findBaseline(history, "permits");
+  const homesDelta = deltaPercent(
+    homesPassed,
+    baselineThp ? Number((baselineThp.data as { completed_thp?: unknown })?.completed_thp ?? 0) || null : null
+  );
+  const completionDelta = deltaPercent(
+    completionRate,
+    baselineThp ? Number((baselineThp.data as { percent_complete?: unknown })?.percent_complete ?? 0) || null : null
+  );
+  const liveBuildsDelta = deltaPercent(
+    liveBuilds,
+    baselinePermits ? Number((baselinePermits.data as { total_permits?: unknown })?.total_permits ?? 0) || null : null
+  );
+
+  const rolloutSeries = rolloutProgressSeries(history);
+  const feed = activityFeed(history);
 
   const permitsCard = store.permits
     ? {
@@ -156,7 +205,6 @@ export default function CommandCenter() {
         };
 
   const insights = buildAssistantInsights(store, compliance, blockersCount);
-
   const suggestedActions = buildSuggestedActions(store);
 
   return (
@@ -180,11 +228,19 @@ export default function CommandCenter() {
             <span className="text-neutral-200 font-medium">Current sprint</span>
           </div>
           <button
-            onClick={refresh}
+            onClick={handleRefresh}
             className="bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 px-3 py-1.5 rounded text-sm flex items-center gap-1.5"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Refresh
+          </button>
+          <button
+            onClick={handleBackup}
+            disabled={!hasAnyData && history.length === 0}
+            className="bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 disabled:opacity-40 px-3 py-1.5 rounded text-sm flex items-center gap-1.5"
+          >
+            <Save className="w-3.5 h-3.5" />
+            Backup JSON
           </button>
           <button
             onClick={handleExport}
@@ -230,7 +286,7 @@ export default function CommandCenter() {
 
       {hasAnyData && (
         <>
-          {/* Top KPI row (5 cards matching mockup) */}
+          {/* Top 5 KPI cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <KpiCard
               icon={<Home className="w-4 h-4 text-gold" />}
@@ -238,6 +294,8 @@ export default function CommandCenter() {
               value={homesPassed !== null ? homesPassed.toLocaleString() : "-"}
               sub={store.thp ? `of ${targetThp.toLocaleString()} target` : "Upload QGIS on THP"}
               tone={store.thp ? "ok" : "neutral"}
+              delta={homesDelta}
+              deltaGoodWhenUp
             />
             <KpiCard
               icon={<Layers className="w-4 h-4 text-gold" />}
@@ -245,6 +303,7 @@ export default function CommandCenter() {
               value={liveBuilds !== null ? liveBuilds.toLocaleString() : "-"}
               sub={store.permits ? `${liveBuilds} permit records` : "No permit data"}
               tone={store.permits ? "ok" : "neutral"}
+              delta={liveBuildsDelta}
             />
             <KpiCard
               icon={<AlertTriangle className="w-4 h-4 text-amber-400" />}
@@ -272,23 +331,15 @@ export default function CommandCenter() {
               value={completionRate !== null ? `${completionRate.toFixed(0)}%` : "-"}
               sub={store.thp ? (store.thp.on_track ? "On Track" : "At Risk") : "No THP data"}
               tone={store.thp ? (store.thp.on_track ? "ok" : "warn") : "neutral"}
+              delta={completionDelta}
+              deltaGoodWhenUp
             />
           </div>
 
           {/* Compliance + Permit Risk strip */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-            <KpiCard
-              label={permitsCard.label}
-              value={permitsCard.value}
-              sub={permitsCard.sub}
-              tone={permitsCard.tone}
-            />
-            <KpiCard
-              label={exposureCard.label}
-              value={exposureCard.value}
-              sub={exposureCard.sub}
-              tone={exposureCard.tone}
-            />
+            <KpiCard label={permitsCard.label} value={permitsCard.value} sub={permitsCard.sub} tone={permitsCard.tone} />
+            <KpiCard label={exposureCard.label} value={exposureCard.value} sub={exposureCard.sub} tone={exposureCard.tone} />
             {compliance && compliance.s74Count > 0 && (
               <KpiCard
                 label="Section 74 actuals"
@@ -319,11 +370,10 @@ export default function CommandCenter() {
             )}
           </div>
 
-          {/* Main Dashboard grid (mockup layout) */}
+          {/* Main grid */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            {/* Left 8 cols */}
+            {/* Left */}
             <div className="lg:col-span-8 space-y-4">
-              {/* Project Overview / Map placeholder */}
               <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
                 <div className="flex justify-between items-center mb-3">
                   <div>
@@ -349,21 +399,20 @@ export default function CommandCenter() {
                           : `${store.thp.streets.length} streets · ${store.thp.polygons.length} polygons loaded`}
                       </div>
                       <p className="text-xs text-neutral-500 mt-1 max-w-md">
-                        Interactive Leaflet map + GPKG layer plot (premises, chambers, fibre cable, blockages) lands in Base 2.
+                        Interactive Leaflet map + GPKG layer plot (premises, chambers, fibre cable, blockages) lands in Base 2 pass 3.
                       </p>
                     </>
                   ) : (
                     <>
                       <div className="text-sm font-medium text-neutral-300">No QGIS geometry loaded yet</div>
                       <p className="text-xs text-neutral-500 mt-1 max-w-md">
-                        Upload QGIS on THP Progress (or wait for GPKG parser in Base 2) to preview network layers here.
+                        Upload QGIS on THP Progress (or wait for GPKG parser in Base 2 pass 3) to preview network layers here.
                       </p>
                     </>
                   )}
                 </div>
               </div>
 
-              {/* Rollout Pipeline */}
               <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
                 <div className="flex justify-between items-center mb-3">
                   <div>
@@ -373,7 +422,7 @@ export default function CommandCenter() {
                     </h2>
                     <p className="text-xs text-neutral-500 mt-0.5">End-to-end FTTP delivery lifecycle</p>
                   </div>
-                  <span className="text-[11px] text-neutral-500">Stages configurable in Base 2</span>
+                  <span className="text-[11px] text-neutral-500">Stages configurable in pass 2</span>
                 </div>
                 <div className="grid grid-cols-5 gap-2 text-center text-xs">
                   {["Plan", "Design", "Build", "Test", "Activate"].map((stage, idx) => {
@@ -409,14 +458,13 @@ export default function CommandCenter() {
                 </div>
               </div>
 
-              {/* Tasks & Jobs placeholder */}
               <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
                 <div className="flex justify-between items-center mb-3">
                   <h2 className="font-semibold flex items-center gap-2">
                     <ListChecks className="w-4 h-4 text-gold" />
                     Tasks & Jobs
                   </h2>
-                  <span className="text-[11px] text-neutral-500">Module coming Base 2</span>
+                  <span className="text-[11px] text-neutral-500">Module coming in pass 2</span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
@@ -432,7 +480,7 @@ export default function CommandCenter() {
                     <tbody>
                       <tr>
                         <td colSpan={5} className="py-6 text-center text-neutral-500">
-                          No tasks yet. Tasks & Jobs with owner, due date and status arrives in Base 2.
+                          No tasks yet. Tasks & Jobs with owner, due date and status arrives in pass 2.
                         </td>
                       </tr>
                     </tbody>
@@ -440,13 +488,11 @@ export default function CommandCenter() {
                 </div>
               </div>
 
-              {/* Morning Brief */}
               <BriefingCard briefing={briefing} />
             </div>
 
-            {/* Right 4 cols */}
+            {/* Right */}
             <div className="lg:col-span-4 space-y-4">
-              {/* AI Assistant panel */}
               <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <h2 className="font-semibold flex items-center gap-2">
@@ -487,17 +533,15 @@ export default function CommandCenter() {
                 )}
               </div>
 
-              {/* Co-Pilot chat (keeps /help and interactive assistant) */}
               <CopilotChat store={store} />
 
-              {/* Active Alerts */}
               <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
                 <h2 className="font-semibold mb-3 flex items-center gap-2">
                   <Activity className="w-4 h-4 text-gold" />
                   Active Alerts
                 </h2>
                 {store.permits && store.permits.alerts.length > 0 ? (
-                  <div className="space-y-2 max-h-[320px] overflow-y-auto">
+                  <div className="space-y-2 max-h-[280px] overflow-y-auto">
                     {store.permits.alerts.slice(0, 10).map((a, i) => (
                       <div
                         key={i}
@@ -522,42 +566,80 @@ export default function CommandCenter() {
                   </div>
                 )}
               </div>
+
+              {/* Recent Activity (from snapshot history) */}
+              <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
+                <h2 className="font-semibold mb-3 flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-gold" />
+                  Recent Activity
+                </h2>
+                {feed.length === 0 ? (
+                  <div className="text-sm text-neutral-500">
+                    History builds as snapshots are saved. First meaningful change creates a point.
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-[300px] overflow-y-auto">
+                    {feed.map((e, i) => (
+                      <div key={i} className="flex items-start gap-2 text-xs">
+                        <span
+                          className={`mt-1 inline-block w-1.5 h-1.5 rounded-full shrink-0 ${
+                            e.severity === "danger"
+                              ? "bg-red-400"
+                              : e.severity === "warn"
+                              ? "bg-amber-400"
+                              : "bg-gold"
+                          }`}
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="text-neutral-200">{e.summary}</div>
+                          <div className="text-neutral-500 text-[10px] mt-0.5">
+                            {formatRelative(e.time)}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
-          {/* Bottom analytics row */}
+          {/* Bottom analytics */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {/* Rollout Progress chart placeholder */}
             <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
               <h2 className="font-semibold flex items-center gap-2 mb-1">
                 <TrendingUp className="w-4 h-4 text-gold" />
                 Rollout Progress
               </h2>
               <p className="text-xs text-neutral-500 mb-3">
-                Snapshot history line chart (deltas vs prior 30 days) coming in Base 2
+                {rolloutSeries.length >= 2
+                  ? `${rolloutSeries.length} history points · latest ${rolloutSeries[rolloutSeries.length - 1].v} THP`
+                  : "History builds as THP snapshots are saved"}
               </p>
-              <div className="h-32 bg-neutral-950 border border-neutral-800 rounded-lg flex items-center justify-center text-xs text-neutral-500">
-                {store.thp
-                  ? `Current: ${store.thp.completed_thp} / ${store.thp.target_thp} THP (${store.thp.percent_complete.toFixed(1)}%)`
-                  : "Upload THP data to start history"}
-              </div>
+              {rolloutSeries.length >= 2 ? (
+                <RolloutChart points={rolloutSeries} />
+              ) : (
+                <div className="h-32 bg-neutral-950 border border-neutral-800 rounded-lg flex items-center justify-center text-xs text-neutral-500 px-4 text-center">
+                  {store.thp
+                    ? `Current: ${store.thp.completed_thp} / ${store.thp.target_thp} THP. Chart appears with 2+ history points.`
+                    : "Upload THP data to start history"}
+                </div>
+              )}
             </div>
 
-            {/* Resource Allocation donut placeholder */}
             <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
               <h2 className="font-semibold flex items-center gap-2 mb-1">
                 <PieChart className="w-4 h-4 text-gold" />
                 Resource Allocation
               </h2>
               <p className="text-xs text-neutral-500 mb-3">
-                Teams / crews by function (Build, Survey, Design, Test) in Base 2 & 3
+                Teams / crews by function (Build, Survey, Design, Test) in pass 2
               </p>
               <div className="h-32 bg-neutral-950 border border-neutral-800 rounded-lg flex items-center justify-center text-xs text-neutral-500">
-                Add team roster in Settings (Base 2) or assign crews to work packages (Base 3)
+                Add team roster in Settings (pass 2) or assign crews to work packages (Base 3)
               </div>
             </div>
 
-            {/* Financials & Velocity */}
             {store.thp ? (
               <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 space-y-3">
                 <h2 className="font-semibold">💷 Financials & Velocity</h2>
@@ -621,7 +703,7 @@ export default function CommandCenter() {
         </>
       )}
 
-      {/* Module health */}
+      {/* Module Health */}
       <details className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
         <summary className="font-semibold cursor-pointer">🔌 Module Health</summary>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 mt-3">
@@ -634,18 +716,24 @@ export default function CommandCenter() {
   );
 }
 
+/* ---------- Subcomponents ---------- */
+
 function KpiCard({
   icon,
   label,
   value,
   sub,
   tone,
+  delta,
+  deltaGoodWhenUp,
 }: {
   icon?: React.ReactNode;
   label: string;
   value: string;
   sub: string;
   tone: string;
+  delta?: Delta | null;
+  deltaGoodWhenUp?: boolean;
 }) {
   const styles: Record<string, string> = {
     ok: "border-neutral-800 bg-neutral-900",
@@ -653,6 +741,17 @@ function KpiCard({
     danger: "border-red-800/70 bg-red-950/15",
     neutral: "border-neutral-800 bg-neutral-900",
   };
+  const deltaColor = !delta
+    ? ""
+    : delta.direction === "flat"
+    ? "text-neutral-500"
+    : delta.direction === "up"
+    ? deltaGoodWhenUp
+      ? "text-green-400"
+      : "text-neutral-400"
+    : deltaGoodWhenUp
+    ? "text-red-400"
+    : "text-neutral-400";
   return (
     <div className={`border rounded-xl p-3.5 ${styles[tone] ?? styles.neutral}`}>
       <div className="flex items-center gap-2 text-xs text-neutral-400 uppercase tracking-wide">
@@ -661,6 +760,9 @@ function KpiCard({
       </div>
       <div className="text-2xl font-bold mt-1.5">{value}</div>
       <div className="text-xs text-neutral-400 mt-1">{sub}</div>
+      {delta && (
+        <div className={`text-xs mt-0.5 font-medium ${deltaColor}`}>{delta.label}</div>
+      )}
     </div>
   );
 }
@@ -700,6 +802,53 @@ function HealthRow({
   );
 }
 
+function RolloutChart({ points }: { points: RolloutPoint[] }) {
+  if (points.length < 2) return null;
+  const W = 400;
+  const H = 128;
+  const PAD = 12;
+  const values = points.map((p) => p.v);
+  const minV = Math.min(...values);
+  const maxV = Math.max(...values);
+  const range = Math.max(1, maxV - minV);
+  const xs = points.map((_, i) => PAD + (i / (points.length - 1)) * (W - PAD * 2));
+  const ys = values.map((v) => H - PAD - ((v - minV) / range) * (H - PAD * 2 - 16));
+  const linePath = xs.map((x, i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)},${ys[i].toFixed(1)}`).join(" ");
+  const areaPath = `${linePath} L${xs[xs.length - 1].toFixed(1)},${H - PAD} L${xs[0].toFixed(1)},${H - PAD} Z`;
+  const firstT = new Date(points[0].t).toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+  const lastT = new Date(points[points.length - 1].t).toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+  const firstV = points[0].v;
+  const lastV = points[points.length - 1].v;
+  return (
+    <div>
+      <div className="w-full aspect-[400/128]">
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-full">
+          <path d={areaPath} fill="rgba(212,162,78,0.15)" />
+          <path d={linePath} fill="none" stroke="#D4A24E" strokeWidth={2} />
+          {xs.map((x, i) => (
+            <circle key={i} cx={x} cy={ys[i]} r={2.5} fill="#D4A24E" />
+          ))}
+        </svg>
+      </div>
+      <div className="flex justify-between text-[10px] text-neutral-500 mt-1">
+        <span>{firstT} · {firstV}</span>
+        <span>{lastT} · {lastV}</span>
+      </div>
+    </div>
+  );
+}
+
+function formatRelative(iso: string): string {
+  const ms = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(ms / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days}d ago`;
+}
+
 function buildAssistantInsights(
   store: StoreSchema,
   compliance: {
@@ -713,7 +862,6 @@ function buildAssistantInsights(
   blockersCount: number | null
 ): string[] {
   const lines: string[] = [];
-
   if (store.thp) {
     lines.push(
       `THP pace: ${store.thp.completed_thp}/${store.thp.target_thp} (${store.thp.percent_complete.toFixed(1)}%) · ${
@@ -723,13 +871,11 @@ function buildAssistantInsights(
   } else {
     lines.push("No THP data uploaded yet.");
   }
-
   if (store.permits) {
     lines.push(
       `Permits: ${store.permits.total_permits} tracked · ${blockersCount ?? 0} blocker(s) across permits / A55b / OTDR`
     );
   }
-
   if (compliance && (compliance.s74Count > 0 || compliance.fpnCount > 0 || compliance.ncCount > 0)) {
     const parts: string[] = [];
     if (compliance.s74Count > 0) {
@@ -739,19 +885,14 @@ function buildAssistantInsights(
     if (compliance.ncCount > 0) parts.push(`${compliance.ncCount} NC`);
     lines.push(`Compliance: ${parts.join(" · ")}`);
   }
-
   if (store.otdr) {
-    lines.push(
-      `OTDR: ${store.otdr.files_audited} audited · ${store.otdr.files_failed} failed`
-    );
+    lines.push(`OTDR: ${store.otdr.files_audited} audited · ${store.otdr.files_failed} failed`);
   }
-
   return lines.slice(0, 4);
 }
 
 function buildSuggestedActions(store: StoreSchema): Array<{ label: string; href: string }> {
   const actions: Array<{ label: string; href: string }> = [];
-
   if (store.permits && store.permits.critical > 0) {
     actions.push({
       label: `Resolve ${store.permits.critical} critical permit overrun(s)`,
@@ -771,15 +912,11 @@ function buildSuggestedActions(store: StoreSchema): Array<{ label: string; href:
     });
   }
   if (store.thp && !store.thp.on_track) {
-    actions.push({
-      label: "Review THP pace and sprint overrides",
-      href: "/thp",
-    });
+    actions.push({ label: "Review THP pace and sprint overrides", href: "/thp" });
   }
   if (actions.length === 0) {
     actions.push({ label: "Open Permit Sentinel", href: "/permit-sentinel" });
     actions.push({ label: "Open THP Progress", href: "/thp" });
   }
-
   return actions.slice(0, 3);
 }
