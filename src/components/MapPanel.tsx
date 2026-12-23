@@ -139,11 +139,13 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
         scrollWheelZoom: false,
         attributionControl: true,
       });
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-        attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-        subdomains: "abcd",
-        maxZoom: 20,
-      }).addTo(map);
+      L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+        {
+          attribution: 'Tiles &copy; Esri. Sources: Esri, DeLorme, NAVTEQ',
+          maxZoom: 19,
+        }
+      ).addTo(map);
       map.setView([52.2, -0.1], 6);
       mapRef.current = map;
       LRef.current = L;
