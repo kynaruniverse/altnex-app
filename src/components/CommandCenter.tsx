@@ -200,20 +200,40 @@ export default function CommandCenter() {
       }
     : { label: "Permit Risk", value: "-", sub: "Upload Street Manager CSV", tone: "neutral" };
 
-  const exposureCard =
-    store.permits && store.permits.total_exposure > 0
-      ? {
-          label: "S74 Exposure",
-          value: `£${store.permits.total_exposure.toLocaleString()}`,
-          sub: `+£${store.permits.daily_burn.toLocaleString()}/day`,
-          tone: "danger",
-        }
-      : {
-          label: "S74 Exposure",
-          value: "£0",
-          sub: store.permits ? "No overrun" : "No permit data",
-          tone: store.permits ? "ok" : "neutral",
-        };
+  const s74ActualHeadline = compliance
+    ? compliance.s74Final > 0
+      ? { value: compliance.s74Final, kind: "final" as const }
+      : compliance.s74Draft > 0
+      ? { value: compliance.s74Draft, kind: "draft" as const }
+      : null
+    : null;
+
+  const estimateExposure = store.permits?.total_exposure ?? 0;
+  const dailyBurn = store.permits?.daily_burn ?? 0;
+
+  const exposureCard = s74ActualHeadline
+    ? {
+        label: "S74 Exposure",
+        value: `£${s74ActualHeadline.value.toLocaleString()}`,
+        sub:
+          `${s74ActualHeadline.kind === "final" ? "actual final" : "actual draft"}` +
+          (estimateExposure > 0 ? ` · est £${estimateExposure.toLocaleString()}` : "") +
+          (dailyBurn > 0 ? ` · +£${dailyBurn.toLocaleString()}/day` : ""),
+        tone: "danger",
+      }
+    : store.permits && estimateExposure > 0
+    ? {
+        label: "S74 Exposure",
+        value: `£${estimateExposure.toLocaleString()}`,
+        sub: `estimated · +£${dailyBurn.toLocaleString()}/day`,
+        tone: "danger",
+      }
+    : {
+        label: "S74 Exposure",
+        value: "£0",
+        sub: store.permits ? "No overrun" : "No permit data",
+        tone: store.permits ? "ok" : "neutral",
+      };
 
   const insights = buildAssistantInsights(store, compliance, blockersCount);
   const suggestedActions = buildSuggestedActions(store);

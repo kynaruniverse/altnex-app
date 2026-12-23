@@ -321,7 +321,7 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
           );
         })}
       </div>
-      <div className={`relative rounded-lg overflow-hidden border border-neutral-800 bg-neutral-950 ${heightClass}`}>
+      <div className={`relative isolate z-0 rounded-lg overflow-hidden border border-neutral-800 bg-neutral-950 ${heightClass}`}>
         <div ref={containerRef} className="absolute inset-0" />
       </div>
       {mapData.source && (

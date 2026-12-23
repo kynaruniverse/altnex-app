@@ -120,9 +120,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {open && (
-        <div className="lg:hidden fixed inset-0 z-50 flex">
+        <div className="lg:hidden fixed inset-0 z-[1000] flex">
           <div className="absolute inset-0 bg-black/60" onClick={() => setOpen(false)} />
-          <aside className="relative w-64 max-w-[80%] bg-neutral-900 border-r border-neutral-800 flex flex-col">
+          <aside className="relative z-[1001] w-64 max-w-[80%] bg-neutral-900 border-r border-neutral-800 flex flex-col">
             {sidebar}
           </aside>
         </div>

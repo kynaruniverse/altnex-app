@@ -31,6 +31,8 @@ export default function PermitSentinel() {
   const [filterRisk, setFilterRisk] = useState<RiskLevel | "ALL">("ALL");
   const [hideClosed, setHideClosed] = useState(true);
   const [search, setSearch] = useState("");
+  const [s74Search, setS74Search] = useState("");
+  const [s74Filter, setS74Filter] = useState<"ALL" | "FINAL" | "DRAFT" | "OPEN">("ALL");
   const [smLoading, setSmLoading] = useState(false);
   const [smError, setSmError] = useState("");
   const [smMessage, setSmMessage] = useState("");
@@ -91,6 +93,24 @@ export default function PermitSentinel() {
     () => fpnFines.filter((f) => /paid/i.test(f.fpn_status)).length,
     [fpnFines]
   );
+
+  const filteredS74 = useMemo(() => {
+    let list = s74Charges;
+    if (s74Filter === "FINAL") list = list.filter((c) => c.final_agreed_amount !== undefined);
+    else if (s74Filter === "DRAFT") list = list.filter((c) => c.final_agreed_amount === undefined && c.draft_invoice_amount !== undefined);
+    else if (s74Filter === "OPEN") list = list.filter((c) => !/resolved|withdrawn|cancel|paid/i.test(c.status || ""));
+    if (s74Search.trim()) {
+      const q = s74Search.trim().toLowerCase();
+      list = list.filter(
+        (c) =>
+          c.s74_reference.toLowerCase().includes(q) ||
+          (c.permit_reference || "").toLowerCase().includes(q) ||
+          (c.road_street || "").toLowerCase().includes(q) ||
+          (c.status || "").toLowerCase().includes(q)
+      );
+    }
+    return list;
+  }, [s74Charges, s74Filter, s74Search]);
 
   const filteredRisks = useMemo(() => {
     const order: Record<RiskLevel, number> = {
@@ -552,7 +572,9 @@ export default function PermitSentinel() {
         <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
           <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
             <div>
-              <h2 className="font-semibold">Section 74 charges ({s74Charges.length})</h2>
+              <h2 className="font-semibold">
+                Section 74 charges ({filteredS74.length}{filteredS74.length !== s74Charges.length ? ` / ${s74Charges.length}` : ""})
+              </h2>
               {s74File && <div className="text-xs text-neutral-500">from {s74File}</div>}
             </div>
             <div className="text-right text-xs">
@@ -573,6 +595,26 @@ export default function PermitSentinel() {
           <p className="text-xs text-neutral-500 mb-3">
             Actual charges issued by the Highway Authority. Final agreed amounts are what you'll pay; draft invoices aren't yet finalised.
           </p>
+          <div className="flex flex-wrap gap-2 mb-3">
+            <input
+              type="text"
+              value={s74Search}
+              onChange={(e) => setS74Search(e.target.value)}
+              placeholder="Search S74 ref, permit, street, status..."
+              className="flex-1 min-w-[140px] bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-xs"
+            />
+            <div className="flex gap-1 text-xs">
+              {(["ALL", "FINAL", "DRAFT", "OPEN"] as const).map((f) => (
+                <button
+                  key={f}
+                  onClick={() => setS74Filter(f)}
+                  className={`px-2 py-1 rounded ${s74Filter === f ? "bg-gold text-neutral-950 font-medium" : "bg-neutral-800 hover:bg-neutral-700"}`}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="text-neutral-400 border-b border-neutral-800">
@@ -586,7 +628,7 @@ export default function PermitSentinel() {
                 </tr>
               </thead>
               <tbody>
-                {s74Charges.slice(0, 50).map((c) => {
+                {filteredS74.slice(0, 50).map((c) => {
                   const amount = c.final_agreed_amount ?? c.draft_invoice_amount;
                   const isFinal = c.final_agreed_amount !== undefined;
                   const days = c.final_days_overrun ?? c.draft_days_overrun;
@@ -606,9 +648,12 @@ export default function PermitSentinel() {
               </tbody>
             </table>
           </div>
-          {s74Charges.length > 50 && (
+          {filteredS74.length === 0 && (
+            <div className="text-xs text-neutral-500 text-center py-4">No S74 charges match this filter.</div>
+            )}
+          {filteredS74.length > 50 && (
             <div className="text-xs text-neutral-500 text-center pt-2">
-              Showing first 50 of {s74Charges.length}
+              Showing first 50 of {filteredS74.length}
             </div>
           )}
         </div>
