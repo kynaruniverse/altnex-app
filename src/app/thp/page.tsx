@@ -103,7 +103,9 @@ export default function ThpPage() {
     if (civilsBlockage) civilsActivities.push("Blockage repairs completed");
     if (civilsChamber) civilsActivities.push("Chamber builds completed (to house equipment)");
     return generateClientEmail(metrics, label, streets, polygons, {
-      dueByCop: dueStreets.length ? dueStreets : undefined,
+      dueByCop: dueStreets.length
+        ? dueStreets.map((d) => ({ label: d.name, count: d.count }))
+        : undefined,
       civilsActivities: civilsActivities.length ? civilsActivities : undefined,
       civilsNotes: civilsNotes.trim() || undefined,
     });
