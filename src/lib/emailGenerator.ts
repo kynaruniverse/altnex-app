@@ -1,15 +1,45 @@
 import { SprintMetrics } from "@/types";
 
+export interface DueByCopItem {
+  label: string;
+  count: number;
+}
+
+export interface ClientEmailExtras {
+  dueByCop?: DueByCopItem[];
+  civilsActivities?: string[];
+  civilsNotes?: string;
+}
+
 export function generateClientEmail(
   metrics: SprintMetrics,
   sprintLabel: string,
   streets: [string, number][],
-  polygons: [string, number][]
+  polygons: [string, number][],
+  extras?: ClientEmailExtras
 ): { subject: string; body: string } {
   const streetList = streets.map(([n, c]) => `  • ${n} · ${c} premise${c === 1 ? "" : "s"}`).join("\n");
   const polygonList = polygons.map(([n, c]) => `  • ${n} · ${c} premise${c === 1 ? "" : "s"}`).join("\n");
   const pct = metrics.percent_complete.toFixed(1);
   const statusLabel = metrics.on_track ? "✅ On Track" : "⚠️ At Risk";
+
+  const dueItems = extras?.dueByCop ?? [];
+  const dueTotal = dueItems.reduce((s, d) => s + d.count, 0);
+  const dueList = dueItems
+    .map((d) => `  • ${d.label} · ${d.count} premise${d.count === 1 ? "" : "s"}`)
+    .join("\n");
+  const dueSection =
+    dueItems.length > 0
+      ? `\n───────────────────────────────────────\nTHP DUE BY COP THIS WEEK\n───────────────────────────────────────\nTotal due: ${dueTotal} premise${dueTotal === 1 ? "" : "s"}\n${dueList}\n`
+      : "";
+
+  const civilsActivities = extras?.civilsActivities ?? [];
+  const civilsNotes = (extras?.civilsNotes ?? "").trim();
+  const civilsLines = civilsActivities.map((c) => `  • ${c}`).join("\n");
+  const civilsSection =
+    civilsLines || civilsNotes
+      ? `\n───────────────────────────────────────\nCIVILS ACTIVITIES COMPLETED THIS WEEK\n───────────────────────────────────────\n${civilsLines}${civilsLines && civilsNotes ? "\n" : ""}${civilsNotes ? `  Notes: ${civilsNotes}` : ""}\n`
+      : "";
 
   const subject = `${sprintLabel} FTTP Update · ${metrics.completed_thp}/${metrics.target_thp} THP (${pct}%)`;
 
@@ -38,7 +68,7 @@ ${polygonList || "  (none)"}
 COMPLETED PREMISES BY STREET
 ───────────────────────────────────────
 ${streetList || "  (none)"}
-
+${dueSection}${civilsSection}
 ───────────────────────────────────────
 OPERATIONAL STATUS
 ───────────────────────────────────────
