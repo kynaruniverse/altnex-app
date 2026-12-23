@@ -49,6 +49,19 @@ export default function ThpPage() {
   const [civilsChamber, setCivilsChamber] = useState(false);
   const [civilsNotes, setCivilsNotes] = useState("");
 
+  useEffect(() => {
+    const ex = loadStore().thp?.email_extras;
+    if (!ex) return;
+    if (ex.due_by_cop?.length) {
+      setDueStreets(ex.due_by_cop.map((d) => ({ name: d.label, count: d.count })));
+    }
+    const acts = ex.civils_activities ?? [];
+    setCivilsTrack(acts.includes("New track work completed"));
+    setCivilsBlockage(acts.includes("Blockage repairs completed"));
+    setCivilsChamber(acts.includes("Chamber builds completed (to house equipment)"));
+    if (ex.civils_notes) setCivilsNotes(ex.civils_notes);
+  }, []);
+
   const autoCompleted = useMemo(() => features.filter(isRFS).length, [features]);
 
   const metrics: SprintMetrics = useMemo(() => {
@@ -167,6 +180,20 @@ export default function ThpPage() {
       polygons: thpSnapshotData.polygons,
       premises: thpSnapshotData.premises,
       total_spend_gbp: existing?.total_spend_gbp,
+      email_extras: (() => {
+        const acts: string[] = [];
+        if (civilsTrack) acts.push("New track work completed");
+        if (civilsBlockage) acts.push("Blockage repairs completed");
+        if (civilsChamber) acts.push("Chamber builds completed (to house equipment)");
+        const due = dueStreets.map((d) => ({ label: d.name, count: d.count }));
+        const notes = civilsNotes.trim();
+        if (due.length === 0 && acts.length === 0 && !notes) return undefined;
+        return {
+          due_by_cop: due.length ? due : undefined,
+          civils_activities: acts.length ? acts : undefined,
+          civils_notes: notes || undefined,
+        };
+      })(),
       last_updated: new Date().toISOString(),
     };
     saveThpSnapshot(snapshot, { cloud: false });
@@ -174,7 +201,7 @@ export default function ThpPage() {
       void pushSnapshot("thp", snapshot);
     }, 800);
     return () => clearTimeout(timeout);
-  }, [thpSnapshotData, metrics, sprintStart]);
+  }, [thpSnapshotData, metrics, sprintStart, dueStreets, civilsTrack, civilsBlockage, civilsChamber, civilsNotes]);
 
   async function copyEmail() {
     await navigator.clipboard.writeText(`Subject: ${email.subject}\n\n${email.body}`);

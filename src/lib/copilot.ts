@@ -269,7 +269,20 @@ function emailResponse(store: StoreSchema): CopilotResponse {
   };
   const streets: [string, number][] = t.streets.map((s) => [s.name, s.count]);
   const polygons: [string, number][] = t.polygons.map((p) => [p.name, p.count]);
-  const email = generateClientEmail(metrics, `Bi-Weekly Sprint (${t.sprint_start})`, streets, polygons);
+  const ex = t.email_extras;
+  const email = generateClientEmail(
+    metrics,
+    `Bi-Weekly Sprint (${t.sprint_start})`,
+    streets,
+    polygons,
+    ex
+      ? {
+          dueByCop: ex.due_by_cop,
+          civilsActivities: ex.civils_activities,
+          civilsNotes: ex.civils_notes,
+        }
+      : undefined
+  );
 
   return {
     title: "✉️ Client Update Email",
