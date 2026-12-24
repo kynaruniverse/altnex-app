@@ -62,9 +62,9 @@ export default function TasksJobs() {
     <div className="space-y-6">
       <div className="flex justify-between items-start flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Work Packages &amp; Jobs</h1>
+          <h2 className="text-lg font-semibold">Tasks</h2>
           <p className="text-sm text-neutral-400 mt-1">
-            Tasks, work packages, crew assignment and daily progress. Base 2 light version stores locally; Base 3 links to field mobile flow.
+            Light tasks linked to work packages. Full work packages and daily progress are in the other tabs.
           </p>
         </div>
         <button
