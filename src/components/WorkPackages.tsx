@@ -305,6 +305,12 @@ export default function WorkPackages() {
                             {d.crew && ` · ${d.crew}`}
                           </div>
                           {d.civils_notes && <div className="text-neutral-500 mt-1">Notes: {d.civils_notes}</div>}
+                          {d.evidence && d.evidence.length > 0 && (
+                            <div className="text-neutral-500 mt-1">
+                              Evidence: {d.evidence.filter((e) => e.kind === "photo").length} photo(s)
+                              {d.evidence.some((e) => e.kind === "sor") ? `, ${d.evidence.filter((e) => e.kind === "sor").length} .sor` : ""}
+                            </div>
+                          )}
                         </div>
                         <button onClick={() => removeDp(d.id)} className="text-red-400 hover:text-red-300">
                           Delete

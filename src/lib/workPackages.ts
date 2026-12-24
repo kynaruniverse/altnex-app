@@ -24,6 +24,25 @@ export interface WorkPackage {
   created_at: string;
 }
 
+export interface FieldChecklist {
+  work_complete: boolean;
+  photo_evidence: boolean;
+  area_safe: boolean;
+  labels_visible: boolean;
+}
+
+export interface FieldEvidence {
+  id: string;
+  kind: "photo" | "sor";
+  file_name: string;
+  latitude?: number;
+  longitude?: number;
+  nearest_premise?: string;
+  nearest_distance_m?: number;
+  timestamp?: string;
+  checklist?: FieldChecklist;
+}
+
 export interface DailyProgress {
   id: string;
   date: string;
@@ -31,6 +50,7 @@ export interface DailyProgress {
   crew: string;
   premises_completed: number;
   civils_notes: string;
+  evidence?: FieldEvidence[];
   created_at: string;
 }
 
@@ -107,6 +127,37 @@ export function newWorkPackageId(): string {
 
 export function newDailyProgressId(): string {
   return `DP-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+export function newEvidenceId(): string {
+  return `EV-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+export function crewNamesFromWorkPackages(wps: WorkPackage[]): string[] {
+  const set = new Set<string>();
+  for (const w of wps) {
+    const c = (w.crew || "").trim();
+    if (c) set.add(c);
+  }
+  return Array.from(set).sort((a, b) => a.localeCompare(b));
+}
+
+export function openWorkPackagesForCrew(wps: WorkPackage[], crew: string): WorkPackage[] {
+  const open = wps.filter((w) => w.status !== "Complete");
+  const c = crew.trim().toLowerCase();
+  if (!c) return open;
+  return open.filter((w) => {
+    const wc = (w.crew || "").trim().toLowerCase();
+    return !wc || wc === c;
+  });
+}
+
+export function evidenceSummary(evidence?: FieldEvidence[]): { photos: number; sor: number } {
+  const list = evidence ?? [];
+  return {
+    photos: list.filter((e) => e.kind === "photo").length,
+    sor: list.filter((e) => e.kind === "sor").length,
+  };
 }
 
 export interface Progress24hSummary {

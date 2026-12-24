@@ -12,6 +12,7 @@ const DELIVERY: NavItem[] = [
   { href: "/permit-sentinel", label: "Permit Sentinel", icon: "🚧" },
   { href: "/otdr-auditor", label: "OTDR Audit", icon: "🔍" },
   { href: "/jobs", label: "Work Packages", icon: "📋" },
+  { href: "/field", label: "Field View", icon: "📱" },
   { href: "/build-plan", label: "Build Plan", icon: "🗺️" },
 ];
 
