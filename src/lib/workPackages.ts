@@ -1,6 +1,7 @@
 "use client";
 
 import { getWorkspaceId } from "./settings";
+import { markAuxLocalUpdate, pushAuxSnapshot } from "./auxSync";
 
 export type WorkPackageStatus = "Planned" | "In progress" | "Blocked" | "Complete";
 export type WorkPackageType = "Civils" | "Cabling" | "Splicing" | "Testing" | "Other";
@@ -97,6 +98,8 @@ export function saveWorkPackages(wps: WorkPackage[]) {
   if (typeof window === "undefined") return;
   try {
     localStorage.setItem(wpKey(), JSON.stringify(wps));
+    markAuxLocalUpdate("workpackages");
+    void pushAuxSnapshot("workpackages", wps);
     window.dispatchEvent(new Event("storage"));
   } catch {}
 }
@@ -117,6 +120,8 @@ export function saveDailyProgress(dp: DailyProgress[]) {
   if (typeof window === "undefined") return;
   try {
     localStorage.setItem(dpKey(), JSON.stringify(dp));
+    markAuxLocalUpdate("dailyprogress");
+    void pushAuxSnapshot("dailyprogress", dp);
     window.dispatchEvent(new Event("storage"));
   } catch {}
 }

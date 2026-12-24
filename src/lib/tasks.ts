@@ -1,6 +1,7 @@
 "use client";
 
 import { getWorkspaceId } from "./settings";
+import { markAuxLocalUpdate, pushAuxSnapshot } from "./auxSync";
 
 export type TaskStatus = "Planned" | "On track" | "In progress" | "At risk" | "Complete";
 
@@ -40,6 +41,8 @@ export function saveTasks(tasks: TaskItem[]) {
   if (typeof window === "undefined") return;
   try {
     localStorage.setItem(tasksKey(), JSON.stringify(tasks));
+    markAuxLocalUpdate("tasks");
+    void pushAuxSnapshot("tasks", tasks);
     window.dispatchEvent(new Event("storage"));
   } catch {}
 }

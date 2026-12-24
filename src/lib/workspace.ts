@@ -1,6 +1,7 @@
 "use client";
 
 import { getWorkspaceId } from "./settings";
+import { markAuxLocalUpdate, pushAuxSnapshot } from "./auxSync";
 
 export interface OtdrThresholds {
   splice_max_db: number;
@@ -89,6 +90,8 @@ export function saveWorkspaceConfig(cfg: WorkspaceConfig) {
   try {
     const next = { ...cfg, last_updated: new Date().toISOString() };
     localStorage.setItem(cfgKey(), JSON.stringify(next));
+    markAuxLocalUpdate("workspace");
+    void pushAuxSnapshot("workspace", next);
     window.dispatchEvent(new Event("storage"));
   } catch {}
 }
@@ -96,7 +99,7 @@ export function saveWorkspaceConfig(cfg: WorkspaceConfig) {
 export function resetWorkspaceConfig(): WorkspaceConfig {
   if (typeof window !== "undefined") {
     try {
-      localStorage.removeItem(cfgKey());
+      saveWorkspaceConfig(DEFAULT_WORKSPACE_CONFIG);
     } catch {}
   }
   return DEFAULT_WORKSPACE_CONFIG;

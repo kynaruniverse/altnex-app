@@ -1,8 +1,10 @@
 import type { StoreSchema } from "./store";
 import type { CloudHistoryRow } from "./supabaseSync";
 import { getWorkspaceId } from "./settings";
-import { loadWorkspaceConfig, WorkspaceConfig, DEFAULT_WORKSPACE_CONFIG } from "./workspace";
+import { loadWorkspaceConfig, WorkspaceConfig } from "./workspace";
 import { loadTasks, TaskItem } from "./tasks";
+import { loadWorkPackages, loadDailyProgress, WorkPackage, DailyProgress } from "./workPackages";
+import { loadMapData, MapData } from "./mapData";
 
 export interface BackupPayload {
   version: number;
@@ -11,8 +13,13 @@ export interface BackupPayload {
   note: string;
   snapshots: StoreSchema;
   history: CloudHistoryRow[];
-  workspace_config?: WorkspaceConfig;
-  tasks?: TaskItem[];
+  aux?: {
+    tasks?: TaskItem[];
+    workpackages?: WorkPackage[];
+    dailyprogress?: DailyProgress[];
+    workspace?: WorkspaceConfig;
+    map?: MapData;
+  };
 }
 
 export function buildBackup(store: StoreSchema, history: CloudHistoryRow[]): BackupPayload {
@@ -20,21 +27,24 @@ export function buildBackup(store: StoreSchema, history: CloudHistoryRow[]): Bac
   try {
     workspaceId = getWorkspaceId();
   } catch {}
-  let workspaceConfig = DEFAULT_WORKSPACE_CONFIG;
-  let tasks: TaskItem[] = [];
+  let aux: BackupPayload["aux"] = undefined;
   if (typeof window !== "undefined") {
-    workspaceConfig = loadWorkspaceConfig();
-    tasks = loadTasks();
+    aux = {
+      tasks: loadTasks(),
+      workpackages: loadWorkPackages(),
+      dailyprogress: loadDailyProgress(),
+      workspace: loadWorkspaceConfig(),
+      map: loadMapData(),
+    };
   }
   return {
-    version: 2,
+    version: 3,
     exported_at: new Date().toISOString(),
     workspace_id: workspaceId,
     note: "Secrets (Supabase anon key, Street Manager keys, LLM keys) are not included. Re-enter them from Settings after restoring.",
     snapshots: store,
     history,
-    workspace_config: workspaceConfig,
-    tasks,
+    aux,
   };
 }
 

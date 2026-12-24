@@ -2,7 +2,15 @@
 
 import { getSupabaseConfig } from "./settings";
 
-export type SyncModule = "thp" | "otdr" | "permits";
+export type SyncModule =
+  | "thp"
+  | "otdr"
+  | "permits"
+  | "workpackages"
+  | "dailyprogress"
+  | "tasks"
+  | "workspace"
+  | "mapdata";
 
 export interface CloudSnapshotRow {
   module: SyncModule;

@@ -51,11 +51,16 @@ export default function WorkPackages() {
   const [dpNotes, setDpNotes] = useState("");
 
   useEffect(() => {
-    const cfg = loadWorkspaceConfig();
-    setProject(cfg.projectName);
-    setArea(cfg.areaName);
-    setWps(loadWorkPackages());
-    setDp(loadDailyProgress());
+    const reload = () => {
+      const cfg = loadWorkspaceConfig();
+      setProject(cfg.projectName);
+      setArea(cfg.areaName);
+      setWps(loadWorkPackages());
+      setDp(loadDailyProgress());
+    };
+    reload();
+    window.addEventListener("storage", reload);
+    return () => window.removeEventListener("storage", reload);
   }, []);
 
   function persistWps(next: WorkPackage[]) {

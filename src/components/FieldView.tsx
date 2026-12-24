@@ -63,17 +63,25 @@ export default function FieldView() {
   const sorRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const loadedWps = loadWorkPackages();
-    setWps(loadedWps);
-    setDp(loadDailyProgress());
-    const cfg = loadWorkspaceConfig();
-    const teamCrews = (cfg.teams ?? []).map((t) => (t.crew || t.name || "").trim()).filter(Boolean);
-    const names = Array.from(new Set([...crewNamesFromWorkPackages(loadedWps), ...teamCrews])).sort((a, b) => a.localeCompare(b));
-    setCrews(names);
-    let savedCrew = "";
-    try { savedCrew = localStorage.getItem(crewPrefKey()) || ""; } catch {}
-    const initialCrew = savedCrew && names.includes(savedCrew) ? savedCrew : names[0] ?? "";
-    setCrew(initialCrew);
+    const reload = () => {
+      const loadedWps = loadWorkPackages();
+      setWps(loadedWps);
+      setDp(loadDailyProgress());
+      const cfg = loadWorkspaceConfig();
+      const teamCrews = (cfg.teams ?? []).map((t) => (t.crew || t.name || "").trim()).filter(Boolean);
+      const names = Array.from(new Set([...crewNamesFromWorkPackages(loadedWps), ...teamCrews])).sort((a, b) => a.localeCompare(b));
+      setCrews(names);
+      let savedCrew = "";
+      try { savedCrew = localStorage.getItem(crewPrefKey()) || ""; } catch {}
+      setCrew((prev) => {
+        const candidate = prev || savedCrew;
+        if (candidate && names.includes(candidate)) return candidate;
+        return names[0] ?? "";
+      });
+    };
+    reload();
+    window.addEventListener("storage", reload);
+    return () => window.removeEventListener("storage", reload);
   }, []);
 
   function chooseCrew(c: string) {

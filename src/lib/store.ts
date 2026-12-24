@@ -1,4 +1,5 @@
 import { pushSnapshot, fetchSnapshots, pushSnapshotHistory } from "./supabaseSync";
+import { syncAuxFromSupabase } from "./auxSync";
 import { getWorkspaceId } from "./settings";
 
 const HISTORY_LAST_KEY = "altnex._history_last_v1";
@@ -206,18 +207,21 @@ export async function syncStoreFromSupabase(): Promise<{ ok: boolean; message: s
     let pulled = 0;
     let pushed = 0;
 
+    const CORE_MODULES: Array<"thp" | "otdr" | "permits"> = ["thp", "otdr", "permits"];
     for (const row of rows) {
-      const localKey = key(row.module);
+      if (!CORE_MODULES.includes(row.module as "thp" | "otdr" | "permits")) continue;
+      const coreModule = row.module as "thp" | "otdr" | "permits";
+      const localKey = key(coreModule);
       const local = safeParse<any>(localStorage.getItem(localKey));
       const cloudTime = new Date(row.updated_at).getTime();
       const localTime = local?.last_updated ? new Date(local.last_updated).getTime() : 0;
-
+    
       if (!local || cloudTime > localTime) {
         const cloudData = { ...(row.data as Record<string, unknown>), last_updated: row.updated_at };
         localStorage.setItem(localKey, JSON.stringify(cloudData));
         pulled++;
       } else if (local && localTime > cloudTime + 1000) {
-        await pushSnapshot(row.module, local);
+        await pushSnapshot(coreModule, local);
         pushed++;
       }
     }
@@ -232,7 +236,12 @@ export async function syncStoreFromSupabase(): Promise<{ ok: boolean; message: s
       }
     }
 
-    return { ok: true, message: `Cloud sync: ${pulled} pulled, ${pushed} pushed` };
+    const aux = await syncAuxFromSupabase(rows);
+    const auxMsg =
+      aux.pulled || aux.pushed
+        ? ` · aux ${aux.pulled} pulled, ${aux.pushed} pushed`
+        : "";
+    return { ok: true, message: `Cloud sync: ${pulled} pulled, ${pushed} pushed${auxMsg}` };
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }

@@ -1,6 +1,7 @@
 "use client";
 
 import { getWorkspaceId } from "./settings";
+import { markAuxLocalUpdate, pushAuxSnapshot } from "./auxSync";
 
 export interface MapPoint {
   layer: string;
@@ -82,13 +83,29 @@ export function loadMapData(): MapData {
 
 export function saveMapData(data: MapData): { ok: boolean; message: string } {
   if (typeof window === "undefined") return { ok: false, message: "Browser only" };
+  const syncCloud = (payload: MapData) => {
+    markAuxLocalUpdate("mapdata");
+    const size = (() => {
+      try {
+        return JSON.stringify(payload).length;
+      } catch {
+        return Infinity;
+      }
+    })();
+    if (size <= 500_000) {
+      void pushAuxSnapshot("mapdata", payload);
+      return "";
+    }
+    return " (local only: too large for cloud sync)";
+  };
   const tryWrite = (payload: MapData) => {
     localStorage.setItem(mapKey(), JSON.stringify(payload));
     window.dispatchEvent(new Event("storage"));
   };
   try {
     tryWrite(data);
-    return { ok: true, message: "Map data saved" };
+    const suffix = syncCloud(data);
+    return { ok: true, message: `Map data saved${suffix}` };
   } catch {
     const trimmed: MapData = {
       ...data,
@@ -98,9 +115,10 @@ export function saveMapData(data: MapData): { ok: boolean; message: string } {
     };
     try {
       tryWrite(trimmed);
+      const suffix = syncCloud(trimmed);
       return {
         ok: true,
-        message: "Map data trimmed to fit browser storage (1500 points, 200 lines, 30 polygons).",
+        message: `Map data trimmed to fit browser storage (1500 points, 200 lines, 30 polygons)${suffix}`,
       };
     } catch {
       return { ok: false, message: "Could not save map data: browser storage full." };
@@ -112,6 +130,8 @@ export function clearMapData() {
   if (typeof window === "undefined") return;
   try {
     localStorage.removeItem(mapKey());
+    markAuxLocalUpdate("mapdata");
+    void pushAuxSnapshot("mapdata", EMPTY_MAP_DATA);
     window.dispatchEvent(new Event("storage"));
   } catch {}
 }
