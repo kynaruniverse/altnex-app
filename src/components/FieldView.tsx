@@ -298,7 +298,7 @@ export default function FieldView() {
 
           <div className="space-y-2">
             <div className="text-xs text-neutral-400">Evidence (optional)</div>
-            <input ref={photoRef} type="file" accept="image/*" capture="environment" className="hidden"
+            <input ref={photoRef} type="file" accept="image/*" className="hidden"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) handlePhoto(f); e.target.value = ""; }} />
             <input ref={sorRef} type="file" accept=".sor" className="hidden"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) handleSor(f); e.target.value = ""; }} />
