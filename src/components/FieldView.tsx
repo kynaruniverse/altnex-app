@@ -22,6 +22,14 @@ import { haversine } from "@/lib/osGrid";
 import { loadWorkspaceConfig } from "@/lib/workspace";
 import { getWorkspaceId } from "@/lib/settings";
 
+async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
+  return new Promise((resolve) => {
+    const t = setTimeout(() => resolve(undefined), ms);
+    p.then((v) => { clearTimeout(t); resolve(v); })
+     .catch(() => { clearTimeout(t); resolve(undefined); });
+  });
+}
+
 const EMPTY_CHECKLIST: FieldChecklist = {
   work_complete: false,
   photo_evidence: false,
@@ -48,6 +56,7 @@ export default function FieldView() {
   const [evidence, setEvidence] = useState<FieldEvidence[]>([]);
   const [photoLoading, setPhotoLoading] = useState(false);
   const [photoError, setPhotoError] = useState("");
+  const [evidenceMsg, setEvidenceMsg] = useState("");
   const [markComplete, setMarkComplete] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
   const photoRef = useRef<HTMLInputElement>(null);
@@ -86,38 +95,55 @@ export default function FieldView() {
   async function handlePhoto(file: File) {
     setPhotoLoading(true);
     setPhotoError("");
+    setEvidenceMsg("");
+  
+    let gps: { latitude: number; longitude: number } | undefined;
+    let meta: { DateTimeOriginal?: Date } | undefined;
+  
     try {
-      const gps = await exifr.gps(file);
-      const meta = await exifr.parse(file, ["DateTimeOriginal"]);
-      const ev: FieldEvidence = {
-        id: newEvidenceId(),
-        kind: "photo",
-        file_name: file.name,
-        timestamp: meta?.DateTimeOriginal ? new Date(meta.DateTimeOriginal).toISOString() : new Date().toISOString(),
-        checklist: { ...checklist },
-      };
-      if (gps && Number.isFinite(gps.latitude) && Number.isFinite(gps.longitude)) {
-        ev.latitude = gps.latitude;
-        ev.longitude = gps.longitude;
-        const premisesList = loadStore().thp?.premises ?? [];
-        if (premisesList.length > 0) {
-          let best: { id: string; street: string; lat: number; lon: number; d: number } | null = null;
-          for (const p of premisesList) {
-            const d = haversine(gps.latitude, gps.longitude, p.lat, p.lon);
-            if (!best || d < best.d) best = { id: p.id, street: p.street, lat: p.lat, lon: p.lon, d };
-          }
-          if (best) {
-            ev.nearest_premise = best.id || best.street || "premise";
-            ev.nearest_distance_m = Math.round(best.d * 10) / 10;
-          }
+      gps = await withTimeout(exifr.gps(file), 4000);
+    } catch {
+      gps = undefined;
+    }
+    try {
+      meta = await withTimeout(exifr.parse(file, ["DateTimeOriginal"]), 4000);
+    } catch {
+      meta = undefined;
+    }
+  
+    const ev: FieldEvidence = {
+      id: newEvidenceId(),
+      kind: "photo",
+      file_name: file.name,
+      timestamp: meta?.DateTimeOriginal ? new Date(meta.DateTimeOriginal).toISOString() : new Date().toISOString(),
+      checklist: { ...checklist },
+    };
+  
+    if (gps && Number.isFinite(gps.latitude) && Number.isFinite(gps.longitude)) {
+      ev.latitude = gps.latitude;
+      ev.longitude = gps.longitude;
+      const premisesList = loadStore().thp?.premises ?? [];
+      if (premisesList.length > 0) {
+        let best: { id: string; street: string; lat: number; lon: number; d: number } | null = null;
+        for (const p of premisesList) {
+          const d = haversine(gps.latitude, gps.longitude, p.lat, p.lon);
+          if (!best || d < best.d) best = { id: p.id, street: p.street, lat: p.lat, lon: p.lon, d };
+        }
+        if (best) {
+          ev.nearest_premise = best.id || best.street || "premise";
+          ev.nearest_distance_m = Math.round(best.d * 10) / 10;
         }
       }
-      setEvidence((prev) => [...prev, ev]);
-    } catch (e) {
-      setPhotoError((e as Error).message);
-    } finally {
-      setPhotoLoading(false);
     }
+  
+    setEvidence((prev) => [...prev, ev]);
+    setEvidenceMsg(
+      gps && Number.isFinite(gps.latitude)
+        ? `Photo added: ${file.name}`
+        : `Photo added: ${file.name} (no GPS in file)`
+    );
+    setTimeout(() => setEvidenceMsg(""), 3000);
+    setPhotoLoading(false);
   }
 
   function handleSor(file: File) {
@@ -129,6 +155,8 @@ export default function FieldView() {
       checklist: { ...checklist },
     };
     setEvidence((prev) => [...prev, ev]);
+    setEvidenceMsg(`.sor attached: ${file.name}`);
+    setTimeout(() => setEvidenceMsg(""), 3000);
   }
 
   function toggleCheck(key: keyof FieldChecklist) {
@@ -165,6 +193,7 @@ export default function FieldView() {
     setChecklist({ ...EMPTY_CHECKLIST });
     setMarkComplete(false);
     setSavedMsg("Progress saved");
+    setEvidenceMsg("");
     setTimeout(() => setSavedMsg(""), 2500);
   }
 
@@ -305,14 +334,23 @@ export default function FieldView() {
             <div className="flex gap-2 flex-wrap">
               <button type="button" onClick={() => photoRef.current?.click()} disabled={photoLoading}
                 className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 disabled:opacity-50 px-3 py-1.5 rounded text-sm">
-                {photoLoading ? "Reading GPS..." : "📷 Take / upload photo"}
+                {photoLoading ? "Reading photo..." : "📷 Take / upload photo"}
               </button>
               <button type="button" onClick={() => sorRef.current?.click()}
                 className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 px-3 py-1.5 rounded text-sm">
                 📄 Attach .sor file
               </button>
             </div>
-            {photoError && <div className="text-xs text-red-400">{photoError}</div>}
+            {photoError && (
+              <div className="text-xs text-red-400 bg-red-950/30 border border-red-900 rounded px-2 py-1.5">
+                {photoError}
+              </div>
+            )}
+            {evidenceMsg && (
+              <div className="text-xs text-green-400 bg-green-950/30 border border-green-900 rounded px-2 py-1.5">
+                {evidenceMsg}
+              </div>
+            )}
             {evidence.length > 0 && (
               <ul className="space-y-1">
                 {evidence.map((ev) => (
