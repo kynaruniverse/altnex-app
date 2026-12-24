@@ -1,5 +1,5 @@
-import TasksJobs from "@/components/TasksJobs";
+import WorkPackages from "@/components/WorkPackages";
 
 export default function WorkPackagesPage() {
-  return <TasksJobs />;
+  return <WorkPackages />;
 }

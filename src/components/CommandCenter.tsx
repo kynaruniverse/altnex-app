@@ -47,6 +47,13 @@ import {
 import { downloadBackup } from "@/lib/backup";
 import { loadWorkspaceConfig, WorkspaceConfig, DEFAULT_WORKSPACE_CONFIG } from "@/lib/workspace";
 import { loadTasks, TaskItem } from "@/lib/tasks";
+import {
+  loadWorkPackages,
+  loadDailyProgress,
+  summariseProgress24h,
+  WorkPackage,
+  DailyProgress,
+} from "@/lib/workPackages";
 import BriefingCard from "./BriefingCard";
 import CopilotChat from "./CopilotChat";
 
@@ -60,6 +67,8 @@ export default function CommandCenter() {
   const [spendInput, setSpendInput] = useState<string>("");
   const [wsCfg, setWsCfg] = useState<WorkspaceConfig>(DEFAULT_WORKSPACE_CONFIG);
   const [tasks, setTasks] = useState<TaskItem[]>([]);
+  const [wps, setWps] = useState<WorkPackage[]>([]);
+  const [dpEntries, setDpEntries] = useState<DailyProgress[]>([]);
 
   useEffect(() => {
     if (store.thp?.total_spend_gbp !== undefined) {
@@ -83,6 +92,8 @@ export default function CommandCenter() {
     setStore(loadStore());
     setWsCfg(loadWorkspaceConfig());
     setTasks(loadTasks());
+    setWps(loadWorkPackages());
+    setDpEntries(loadDailyProgress());
     setRefreshedAt(new Date());
   }
 
@@ -150,6 +161,16 @@ export default function CommandCenter() {
   const sectorTarget = wsCfg.sectorTargetThp || wsCfg.projectTargetThp || 700;
   const targetThp = store.thp?.target_thp ?? sectorTarget;
   const teamsCount = wsCfg.teams.length;
+
+  const progress24h = summariseProgress24h(dpEntries, wps);
+  const remainingThp = store.thp ? Math.max(0, store.thp.target_thp - store.thp.completed_thp) : null;
+  const plannedIndicator = (() => {
+    if (remainingThp === null || remainingThp === 0) return { label: "No remaining target", tone: "neutral" as const };
+    if (progress24h.plannedOpenThp === 0) return { label: "No open work packages", tone: "warn" as const };
+    if (progress24h.plannedOpenThp >= remainingThp) return { label: "Plan covers target", tone: "ok" as const };
+    if (progress24h.plannedOpenThp >= remainingThp * 0.7) return { label: `Short by ${remainingThp - progress24h.plannedOpenThp} THP`, tone: "warn" as const };
+    return { label: `Gap ${remainingThp - progress24h.plannedOpenThp} THP`, tone: "danger" as const };
+  })();
   const liveBuilds = store.permits?.total_permits ?? null;
   const blockersCount = store.permits || store.otdr
     ? (store.permits?.critical ?? 0) +
@@ -473,6 +494,62 @@ export default function CommandCenter() {
                     />
                   </div>
                 </div>
+              </div>
+
+              {/* 24h Works Overview */}
+              <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
+                <div className="flex justify-between items-center mb-3">
+                  <h2 className="font-semibold flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-gold" />
+                    24h Works Overview
+                  </h2>
+                  <Link href="/jobs" className="text-[11px] text-gold hover:text-amber-300">
+                    Manage packages →
+                  </Link>
+                </div>
+                <div className="grid grid-cols-3 gap-2 mb-3">
+                  <div className="bg-neutral-950 border border-neutral-800 rounded p-2 text-center">
+                    <div className="text-lg font-bold">{progress24h.premises}</div>
+                    <div className="text-[10px] uppercase text-neutral-500">Premises done</div>
+                  </div>
+                  <div className="bg-neutral-950 border border-neutral-800 rounded p-2 text-center">
+                    <div className="text-lg font-bold">{progress24h.activeWps}</div>
+                    <div className="text-[10px] uppercase text-neutral-500">Active WPs</div>
+                  </div>
+                  <div className={`bg-neutral-950 border rounded p-2 text-center ${progress24h.blockedWps > 0 ? "border-red-800" : "border-neutral-800"}`}>
+                    <div className={`text-lg font-bold ${progress24h.blockedWps > 0 ? "text-red-400" : ""}`}>{progress24h.blockedWps}</div>
+                    <div className="text-[10px] uppercase text-neutral-500">Blocked WPs</div>
+                  </div>
+                </div>
+                {remainingThp !== null ? (
+                  <div className="text-xs space-y-1">
+                    <div className="flex justify-between text-neutral-400">
+                      <span>Planned open work</span>
+                      <span className="text-neutral-200">{progress24h.plannedOpenThp} THP across {progress24h.totalOpenWps} WP{progress24h.totalOpenWps === 1 ? "" : "s"}</span>
+                    </div>
+                    <div className="flex justify-between text-neutral-400">
+                      <span>Remaining to hit target</span>
+                      <span className="text-neutral-200">{remainingThp} THP</span>
+                    </div>
+                    <div
+                      className={`mt-1 px-2 py-1.5 rounded border text-[11px] font-medium ${
+                        plannedIndicator.tone === "ok"
+                          ? "border-green-800 bg-green-950/20 text-green-300"
+                          : plannedIndicator.tone === "warn"
+                          ? "border-amber-800 bg-amber-950/20 text-amber-300"
+                          : plannedIndicator.tone === "danger"
+                          ? "border-red-800 bg-red-950/20 text-red-300"
+                          : "border-neutral-800 bg-neutral-950 text-neutral-400"
+                      }`}
+                    >
+                      {plannedIndicator.label}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-xs text-neutral-500">
+                    Upload THP data on THP Progress to compare planned work against target.
+                  </div>
+                )}
               </div>
 
               <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
