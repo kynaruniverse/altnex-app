@@ -7,6 +7,8 @@ import {
   DailyProgress,
   WorkPackageStatus,
   WorkPackageType,
+  AlertRef,
+  summariseWpAlerts,
   loadWorkPackages,
   saveWorkPackages,
   loadDailyProgress,
@@ -18,6 +20,7 @@ import {
   localDateStr,
 } from "@/lib/workPackages";
 import { loadWorkspaceConfig } from "@/lib/workspace";
+import { loadStore } from "@/lib/store";
 
 type Tab = "wp" | "dp" | "tasks";
 
@@ -30,6 +33,7 @@ export default function WorkPackages() {
   const [dp, setDp] = useState<DailyProgress[]>([]);
   const [project, setProject] = useState("Eltisley Project");
   const [area, setArea] = useState("Eltisley");
+  const [alerts, setAlerts] = useState<AlertRef[]>([]);
 
   const [wRef, setWRef] = useState("");
   const [wTitle, setWTitle] = useState("");
@@ -57,6 +61,8 @@ export default function WorkPackages() {
       setArea(cfg.areaName);
       setWps(loadWorkPackages());
       setDp(loadDailyProgress());
+      const ps = loadStore().permits;
+      setAlerts((ps?.alerts ?? []) as AlertRef[]);
     };
     reload();
     window.addEventListener("storage", reload);
@@ -213,45 +219,65 @@ export default function WorkPackages() {
               <div className="text-sm text-neutral-500 py-6 text-center">No work packages yet. Add one above or Load samples.</div>
             ) : (
               <div className="space-y-2">
-                {wps.map((w) => (
-                  <div key={w.id} className="border border-neutral-800 rounded-lg p-3 space-y-2">
-                    <div className="flex justify-between items-start gap-2">
-                      <div>
-                        <div className="font-medium text-sm">
-                          <span className="font-mono text-gold">{w.reference}</span> · {w.title}
-                        </div>
-                        <div className="text-xs text-neutral-500 mt-0.5">
-                          {w.type} · {w.area} · {w.contractor || "-"} · {w.crew || "-"} · {w.planned_thp} THP · {w.start_date || "?"} to {w.target_date || "?"}
-                        </div>
-                        {(w.linked_permit_refs.length > 0 || w.linked_blockage_refs.length > 0) && (
-                          <div className="text-[11px] text-neutral-500 mt-1">
-                            {w.linked_permit_refs.length > 0 && <>Permits: {w.linked_permit_refs.join(", ")} </>}
-                            {w.linked_blockage_refs.length > 0 && <>Blockages: {w.linked_blockage_refs.join(", ")}</>}
+                {wps.map((w) => {
+                  const alertSummary = summariseWpAlerts(w, alerts);
+                  return (
+                    <div key={w.id} className="border border-neutral-800 rounded-lg p-3 space-y-2">
+                      <div className="flex justify-between items-start gap-2">
+                        <div>
+                          <div className="font-medium text-sm">
+                            <span className="font-mono text-gold">{w.reference}</span> · {w.title}
                           </div>
-                        )}
-                        {w.notes && <div className="text-[11px] text-neutral-500 mt-1">Notes: {w.notes}</div>}
-                      </div>
-                      <button onClick={() => removeWp(w.id)} className="text-xs text-red-400 hover:text-red-300">
-                        Delete
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {WP_STATUSES.map((s) => (
-                        <button
-                          key={s}
-                          onClick={() => updateWpStatus(w.id, s)}
-                          className={`px-2 py-0.5 rounded text-[11px] border ${
-                            w.status === s
-                              ? "bg-gold/15 border-gold/50 text-gold"
-                              : "bg-neutral-950 border-neutral-800 text-neutral-400 hover:text-neutral-200"
-                          }`}
-                        >
-                          {s}
+                          <div className="text-xs text-neutral-500 mt-0.5">
+                            {w.type} · {w.area} · {w.contractor || "-"} · {w.crew || "-"} · {w.planned_thp} THP · {w.start_date || "?"} to {w.target_date || "?"}
+                          </div>
+                          {(w.linked_permit_refs.length > 0 || w.linked_blockage_refs.length > 0) && (
+                            <div className="text-[11px] text-neutral-500 mt-1">
+                              {w.linked_permit_refs.length > 0 && <>Permits: {w.linked_permit_refs.join(", ")} </>}
+                              {w.linked_blockage_refs.length > 0 && <>Blockages: {w.linked_blockage_refs.join(", ")}</>}
+                            </div>
+                          )}
+                          {alertSummary.count > 0 && (
+                            <div
+                              className={`inline-block text-[10px] font-medium px-1.5 py-0.5 rounded border mt-1.5 ${
+                                alertSummary.worst_severity === "CRITICAL"
+                                  ? "border-red-800 bg-red-950/40 text-red-300"
+                                  : alertSummary.worst_severity === "HIGH"
+                                  ? "border-amber-800 bg-amber-950/40 text-amber-300"
+                                  : "border-yellow-800 bg-yellow-950/40 text-yellow-300"
+                              }`}
+                            >
+                              {alertSummary.worst_severity === "CRITICAL" ? "🔴" : alertSummary.worst_severity === "HIGH" ? "🟠" : "🟡"}{" "}
+                              {alertSummary.count} alert{alertSummary.count === 1 ? "" : "s"}
+                              {alertSummary.permits > 0 && alertSummary.blockages > 0 && ` (${alertSummary.permits} permit, ${alertSummary.blockages} blockage)`}
+                              {alertSummary.permits > 0 && alertSummary.blockages === 0 && ` (${alertSummary.permits} permit)`}
+                              {alertSummary.blockages > 0 && alertSummary.permits === 0 && ` (${alertSummary.blockages} blockage)`}
+                            </div>
+                          )}
+                          {w.notes && <div className="text-[11px] text-neutral-500 mt-1">Notes: {w.notes}</div>}
+                        </div>
+                        <button onClick={() => removeWp(w.id)} className="text-xs text-red-400 hover:text-red-300">
+                          Delete
                         </button>
-                      ))}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {WP_STATUSES.map((s) => (
+                          <button
+                            key={s}
+                            onClick={() => updateWpStatus(w.id, s)}
+                            className={`px-2 py-0.5 rounded text-[11px] border ${
+                              w.status === s
+                                ? "bg-gold/15 border-gold/50 text-gold"
+                                : "bg-neutral-950 border-neutral-800 text-neutral-400 hover:text-neutral-200"
+                            }`}
+                          >
+                            {s}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

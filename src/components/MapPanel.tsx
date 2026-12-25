@@ -22,6 +22,10 @@ interface Toggles {
   blockages: boolean;
   permits: boolean;
   boundaries: boolean;
+  survey: boolean;
+  wayleave: boolean;
+  splicing: boolean;
+  pia: boolean;
 }
 
 const DEFAULT_TOGGLES: Toggles = {
@@ -33,6 +37,10 @@ const DEFAULT_TOGGLES: Toggles = {
   blockages: true,
   permits: true,
   boundaries: true,
+  survey: true,
+  wayleave: true,
+  splicing: true,
+  pia: true,
 };
 
 const LAYER_META: Array<{ key: keyof Toggles; label: string; color: string }> = [
@@ -44,6 +52,10 @@ const LAYER_META: Array<{ key: keyof Toggles; label: string; color: string }> = 
   { key: "blockages", label: "Blockages", color: "#ef4444" },
   { key: "permits", label: "Permits", color: "#fb923c" },
   { key: "boundaries", label: "Boundaries", color: "#a78bfa" },
+  { key: "survey", label: "Survey", color: "#38bdf8" },
+  { key: "wayleave", label: "Wayleave", color: "#f472b6" },
+  { key: "splicing", label: "Splicing", color: "#a3e635" },
+  { key: "pia", label: "PIA", color: "#94a3b8" },
 ];
 
 function esc(s: string): string {
@@ -62,9 +74,30 @@ function popupHtml(p: MapPoint): string {
   const lines: string[] = [];
   if (p.label) lines.push(`<div style="font-weight:600">${esc(p.label)}</div>`);
   if (p.status) lines.push(`<div>Status: ${esc(p.status)}</div>`);
+
+  // MDU info badge for premises. Per Q16, THP_ON_FAT_COUNT on each distribution point is the dwelling count.
+  if (p.kind === "premise" && p.props) {
+    const thp = Number(p.props.THP_ON_FAT_COUNT ?? 0);
+    const premType = String(p.props.PREM_TYPE_DESCRIPTION ?? "").trim();
+    const premTypeLower = premType.toLowerCase();
+    const typeLooksMdu = premTypeLower.includes("mdu") || premTypeLower.includes("multi") || premTypeLower.includes("flat");
+    if (thp > 1) {
+      lines.push(
+        `<div style="display:inline-block;margin-top:4px;padding:2px 6px;border-radius:4px;background:#D4A24E;color:#1a1a1a;font-size:10px;font-weight:600">MDU · ${thp} dwellings${premType ? ` · ${esc(premType)}` : ""}</div>`
+      );
+    } else if (typeLooksMdu) {
+      lines.push(
+        `<div style="display:inline-block;margin-top:4px;padding:2px 6px;border-radius:4px;background:#D4A24E;color:#1a1a1a;font-size:10px;font-weight:600">MDU · ${esc(premType)}</div>`
+      );
+    } else if (thp === 1) {
+      lines.push(`<div style="font-size:11px;color:#a3a3a3">THP: 1 dwelling</div>`);
+    }
+  }
+
   if (p.props) {
     for (const [k, v] of Object.entries(p.props)) {
       if (k === "ASSET_ADDRESS") continue;
+      if (p.kind === "premise" && (k === "THP_ON_FAT_COUNT" || k === "PREM_TYPE_DESCRIPTION" || k === "PREM_TYPE")) continue;
       lines.push(`<div style="font-size:11px;color:#a3a3a3">${esc(k)}: ${esc(String(v))}</div>`);
     }
   }
@@ -110,22 +143,35 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
       blockages: 0,
       permits: 0,
       boundaries: 0,
+      survey: 0,
+      wayleave: 0,
+      splicing: 0,
+      pia: 0,
     };
     for (const p of mapData.points) {
       if (p.kind === "premise") c.premises++;
       else if (p.kind === "chamber" || p.kind === "pole") c.chambers++;
       else if (p.kind === "blockage") c.blockages++;
       else if (p.kind === "permit") c.permits++;
+      else if (p.kind === "survey") c.survey++;
+      else if (p.kind === "wayleave") c.wayleave++;
+      else if (p.kind === "splicing") c.splicing++;
+      else if (p.kind === "pia") c.pia++;
     }
     for (const l of mapData.lines) {
       if (l.kind === "cable") c.cable++;
       else if (l.kind === "duct") c.ducts++;
+      else if (l.kind === "pia") c.pia++;
+      else if (l.kind === "survey") c.survey++;
+      else if (l.kind === "wayleave") c.wayleave++;
     }
-    c.boundaries = mapData.polygons.length;
+    c.boundaries = mapData.polygons.filter((poly) => poly.kind === "boundary").length;
+    c.wayleave += mapData.polygons.filter((poly) => poly.kind === "wayleave").length;
+    c.survey += mapData.polygons.filter((poly) => poly.kind === "survey").length;
     return c;
   }, [mapData, premises]);
 
-  const hasGeo = counts.thp + counts.premises + counts.chambers + counts.cable + counts.ducts + counts.blockages + counts.permits + counts.boundaries > 0;
+  const hasGeo = Object.values(counts).reduce((s, v) => s + v, 0) > 0;
 
   useEffect(() => {
     if (!hasGeo || mapRef.current) return;
@@ -229,6 +275,54 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
         m.bindPopup(popupHtml(p));
         m.addTo(group);
         bounds.extend([p.lat, p.lon]);
+      } else if (p.kind === "survey") {
+        if (!toggles.survey) continue;
+        const m = L.circleMarker([p.lat, p.lon], {
+          radius: 3,
+          color: "#38bdf8",
+          fillColor: "#38bdf8",
+          fillOpacity: 0.75,
+          weight: 1,
+        });
+        m.bindPopup(popupHtml(p));
+        m.addTo(group);
+        bounds.extend([p.lat, p.lon]);
+      } else if (p.kind === "wayleave") {
+        if (!toggles.wayleave) continue;
+        const m = L.circleMarker([p.lat, p.lon], {
+          radius: 3,
+          color: "#f472b6",
+          fillColor: "#f472b6",
+          fillOpacity: 0.75,
+          weight: 1,
+        });
+        m.bindPopup(popupHtml(p));
+        m.addTo(group);
+        bounds.extend([p.lat, p.lon]);
+      } else if (p.kind === "splicing") {
+        if (!toggles.splicing) continue;
+        const m = L.circleMarker([p.lat, p.lon], {
+          radius: 3,
+          color: "#a3e635",
+          fillColor: "#a3e635",
+          fillOpacity: 0.75,
+          weight: 1,
+        });
+        m.bindPopup(popupHtml(p));
+        m.addTo(group);
+        bounds.extend([p.lat, p.lon]);
+      } else if (p.kind === "pia") {
+        if (!toggles.pia) continue;
+        const m = L.circleMarker([p.lat, p.lon], {
+          radius: 2,
+          color: "#94a3b8",
+          fillColor: "#94a3b8",
+          fillOpacity: 0.55,
+          weight: 1,
+        });
+        m.bindPopup(popupHtml(p));
+        m.addTo(group);
+        bounds.extend([p.lat, p.lon]);
       }
     }
 
@@ -250,13 +344,68 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
         bounds.extend(l.coords);
       }
     }
+    if (toggles.pia) {
+      for (const l of mapData.lines) {
+        if (l.kind !== "pia" || l.coords.length < 2) continue;
+        const line = L.polyline(l.coords, { color: "#94a3b8", weight: 1, opacity: 0.5, dashArray: "4 4" });
+        if (l.label) line.bindPopup(esc(l.label));
+        line.addTo(group);
+        bounds.extend(l.coords);
+      }
+    }
+    if (toggles.survey) {
+      for (const l of mapData.lines) {
+        if (l.kind !== "survey" || l.coords.length < 2) continue;
+        const line = L.polyline(l.coords, { color: "#38bdf8", weight: 1, opacity: 0.55, dashArray: "2 4" });
+        if (l.label) line.bindPopup(esc(l.label));
+        line.addTo(group);
+        bounds.extend(l.coords);
+      }
+    }
+    if (toggles.wayleave) {
+      for (const l of mapData.lines) {
+        if (l.kind !== "wayleave" || l.coords.length < 2) continue;
+        const line = L.polyline(l.coords, { color: "#f472b6", weight: 1, opacity: 0.55 });
+        if (l.label) line.bindPopup(esc(l.label));
+        line.addTo(group);
+        bounds.extend(l.coords);
+      }
+    }
     if (toggles.boundaries) {
       for (const poly of mapData.polygons) {
-        if (poly.rings.length === 0) continue;
+        if (poly.kind !== "boundary" || poly.rings.length === 0) continue;
         const shape = L.polygon(poly.rings, {
           color: "#a78bfa",
           weight: 1,
           fillColor: "#a78bfa",
+          fillOpacity: 0.05,
+        });
+        if (poly.label) shape.bindPopup(esc(poly.label));
+        shape.addTo(group);
+        bounds.extend(poly.rings.flat());
+      }
+    }
+    if (toggles.wayleave) {
+      for (const poly of mapData.polygons) {
+        if (poly.kind !== "wayleave" || poly.rings.length === 0) continue;
+        const shape = L.polygon(poly.rings, {
+          color: "#f472b6",
+          weight: 1,
+          fillColor: "#f472b6",
+          fillOpacity: 0.05,
+        });
+        if (poly.label) shape.bindPopup(esc(poly.label));
+        shape.addTo(group);
+        bounds.extend(poly.rings.flat());
+      }
+    }
+    if (toggles.survey) {
+      for (const poly of mapData.polygons) {
+        if (poly.kind !== "survey" || poly.rings.length === 0) continue;
+        const shape = L.polygon(poly.rings, {
+          color: "#38bdf8",
+          weight: 1,
+          fillColor: "#38bdf8",
           fillOpacity: 0.05,
         });
         if (poly.label) shape.bindPopup(esc(poly.label));

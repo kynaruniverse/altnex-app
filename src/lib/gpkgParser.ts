@@ -18,6 +18,10 @@ export type LayerKind =
   | "cable"
   | "duct"
   | "boundary"
+  | "survey"
+  | "wayleave"
+  | "splicing"
+  | "pia"
   | "other";
 
 export interface LayerKindInfo {
@@ -57,6 +61,26 @@ const KNOWN_LAYERS: Record<string, LayerKindInfo> = {
   PLAN_PROJECT_BOUNDARY: { kind: "boundary", label: "Project boundary", defaultSelected: false, maxRows: 20 },
   SERVICE_AREA_BOUNDARIES: { kind: "boundary", label: "Service area boundaries", defaultSelected: false, maxRows: 30 },
   JOB_PACKAGE_BOUNDARY: { kind: "boundary", label: "Job package boundaries", defaultSelected: false, maxRows: 40 },
+  // Survey, planning and utilities
+  SURVEY_NEW_CHAMBERS: { kind: "survey", label: "Survey: new chambers", defaultSelected: false, maxRows: 500 },
+  SURVEY_NEW_CONDUITS_DUCTS: { kind: "survey", label: "Survey: new ducts", defaultSelected: false, maxRows: 500 },
+  SURVEY_NEW_POLE: { kind: "survey", label: "Survey: new poles", defaultSelected: false, maxRows: 300 },
+  SURVEY_CHANGE_BOUNDARY: { kind: "survey", label: "Survey: change boundary", defaultSelected: false, maxRows: 100 },
+  UTILITIES_RISKS: { kind: "survey", label: "Utilities risks", defaultSelected: false, maxRows: 500 },
+  BH_BREAK_OUT: { kind: "survey", label: "Break out", defaultSelected: false, maxRows: 300 },
+  AREA_WAYLEAVE_BOUNDARIES: { kind: "wayleave", label: "Wayleave boundaries", defaultSelected: false, maxRows: 100 },
+  DFE_BOUNDARIES: { kind: "wayleave", label: "DFE boundaries", defaultSelected: false, maxRows: 30 },
+  // Splicing and testing
+  FAT_SPLICING_TEST_RESULTS: { kind: "splicing", label: "FAT splicing test results", defaultSelected: false, maxRows: 1000 },
+  FDN_SPLICING: { kind: "splicing", label: "FDN splicing", defaultSelected: false, maxRows: 1000 },
+  CABINET_PORT_ALLOCATION: { kind: "splicing", label: "Cabinet port allocation", defaultSelected: false, maxRows: 500 },
+  // PIA infrastructure
+  PIA_CHAMBERS_BACKUP: { kind: "pia", label: "PIA chambers (backup)", defaultSelected: false, maxRows: 500 },
+  PIA_DUCTS_BACKUP: { kind: "pia", label: "PIA ducts (backup)", defaultSelected: false, maxRows: 300 },
+  PIA_POLES_BACKUP: { kind: "pia", label: "PIA poles (backup)", defaultSelected: false, maxRows: 300 },
+  GRID_FOR_PIA: { kind: "pia", label: "PIA grid", defaultSelected: false, maxRows: 500 },
+  CENTROIDS_FOR_PIA: { kind: "pia", label: "PIA centroids", defaultSelected: false, maxRows: 500 },
+  SWEPT_TEE_TOBY_BOX_MANHOLES: { kind: "chamber", label: "Swept tee / Toby box / manholes", defaultSelected: false, maxRows: 500 },  
 };
 
 const UUID_SUFFIX = /_[0-9a-f]{8}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{12}$/i;
@@ -346,7 +370,7 @@ function rowGet(row: Record<string, unknown>, candidates: string[]): unknown {
 
 function pickProps(kind: LayerKind, row: Record<string, unknown>): Record<string, string | number> {
   const fields: Record<LayerKind, string[]> = {
-    premise: ["PREM_STATE", "PREM_STATE_DESCRIPTION", "THP_ON_FAT_COUNT", "ASSET_ADDRESS", "PROJECT_NAME", "BUILD_PHASE", "BUILD_TEAM", "AS_BUILT_APPROVAL"],
+    premise: ["PREM_STATE", "PREM_STATE_DESCRIPTION", "PREM_TYPE", "PREM_TYPE_DESCRIPTION", "THP_ON_FAT_COUNT", "ASSET_ADDRESS", "PROJECT_NAME", "BUILD_PHASE", "BUILD_TEAM", "AS_BUILT_APPROVAL"],
     chamber: ["CHAMBER_ID", "ASSET_ID", "FDN_NAME", "PLANT_STRUCTURE_NAME", "NAME", "PROJECT_NAME", "BUILD_PHASE"],
     pole: ["POLE_ID", "ASSET_ID", "PLANT_STRUCTURE_NAME", "NAME", "PROJECT_NAME"],
     blockage: ["BLOCKAGE_REF", "BLOCKAGE_REFERENCE", "A55_REF", "STATUS", "REPORTED_DATE", "NOTES"],
@@ -354,6 +378,10 @@ function pickProps(kind: LayerKind, row: Record<string, unknown>): Record<string
     cable: ["CABLE_NAME", "PLANT_CBL_NAME", "FDN_NAME", "PROJECT_NAME", "LENGTH", "CABLE_TYPE"],
     duct: ["DUCT_NAME", "CONDUIT_ID", "PLANT_STRUCTURE_NAME", "PROJECT_NAME"],
     boundary: ["NAME", "BUILD_PHASE", "PHASE", "AREA", "VILLAGE", "PROJECT_NAME"],
+    survey: ["SURVEY_TYPE", "TYPE", "STATUS", "NOTES", "PROJECT_NAME", "BUILD_PHASE"],
+    wayleave: ["NAME", "WAYLEAVE_TYPE", "STATUS", "PROJECT_NAME", "VILLAGE"],
+    splicing: ["FAT_ID", "FDN_NAME", "CABLE_NAME", "STATUS", "PASS_FAIL", "TEST_DATE", "PROJECT_NAME"],
+    pia: ["PIA_ID", "ASSET_ID", "NAME", "PROJECT_NAME", "STATUS"],
     other: [],
   };
   const out: Record<string, string | number> = {};
@@ -386,6 +414,10 @@ function labelFor(kind: LayerKind, props: Record<string, string | number>): stri
   if (kind === "cable") return String(props.CABLE_NAME ?? props.PLANT_CBL_NAME ?? props.FDN_NAME ?? "") || undefined;
   if (kind === "duct") return String(props.DUCT_NAME ?? props.CONDUIT_ID ?? "") || undefined;
   if (kind === "boundary") return String(props.NAME ?? props.AREA ?? props.VILLAGE ?? "") || undefined;
+  if (kind === "survey") return String(props.SURVEY_TYPE ?? props.TYPE ?? props.NOTES ?? "") || undefined;
+  if (kind === "wayleave") return String(props.NAME ?? props.WAYLEAVE_TYPE ?? "") || undefined;
+  if (kind === "splicing") return String(props.FAT_ID ?? props.FDN_NAME ?? props.CABLE_NAME ?? "") || undefined;
+  if (kind === "pia") return String(props.PIA_ID ?? props.ASSET_ID ?? props.NAME ?? "") || undefined;
   return undefined;
 }
 
@@ -406,7 +438,17 @@ export interface ExtractResult {
 }
 
 function pointKind(kind: LayerKind): MapPoint["kind"] {
-  if (kind === "premise" || kind === "chamber" || kind === "pole" || kind === "blockage" || kind === "permit") {
+  if (
+    kind === "premise" ||
+    kind === "chamber" ||
+    kind === "pole" ||
+    kind === "blockage" ||
+    kind === "permit" ||
+    kind === "survey" ||
+    kind === "wayleave" ||
+    kind === "splicing" ||
+    kind === "pia"
+  ) {
     return kind;
   }
   return "other";
@@ -477,13 +519,25 @@ export function extractMapDataFromDb(
         } else if (g.type === "LineString") {
           const raw = g.coordinates as number[][];
           const coords = raw.map(([x, y]) => gridToLatLon(x, y, parsed.srs_id || layer.srsId));
-          const lineKind = layer.kind === "cable" ? "cable" : layer.kind === "duct" ? "duct" : "other";
+          const lineKind: MapLine["kind"] =
+            layer.kind === "cable" ? "cable" :
+            layer.kind === "duct" ? "duct" :
+            layer.kind === "pia" ? "pia" :
+            layer.kind === "survey" ? "survey" :
+            layer.kind === "wayleave" ? "wayleave" :
+            "other";
           lines.push({ layer: layer.prefix, kind: lineKind, coords: simplifyLine(coords), label });
           extracted++;
         } else if (g.type === "MultiLineString") {
           for (const rawLine of g.coordinates as number[][][]) {
             const coords = rawLine.map(([x, y]) => gridToLatLon(x, y, parsed.srs_id || layer.srsId));
-            const lineKind = layer.kind === "cable" ? "cable" : layer.kind === "duct" ? "duct" : "other";
+            const lineKind: MapLine["kind"] =
+              layer.kind === "cable" ? "cable" :
+              layer.kind === "duct" ? "duct" :
+              layer.kind === "pia" ? "pia" :
+              layer.kind === "survey" ? "survey" :
+              layer.kind === "wayleave" ? "wayleave" :
+              "other";
             lines.push({ layer: layer.prefix, kind: lineKind, coords: simplifyLine(coords), label });
             extracted++;
           }
@@ -491,14 +545,24 @@ export function extractMapDataFromDb(
           const rings = (g.coordinates as number[][][]).map((ring) =>
             simplifyLine(ring.map(([x, y]) => gridToLatLon(x, y, parsed.srs_id || layer.srsId)), 150)
           );
-          polygons.push({ layer: layer.prefix, kind: layer.kind === "boundary" ? "boundary" : "other", rings, label });
+          const polyKind: MapPolygon["kind"] =
+            layer.kind === "boundary" ? "boundary" :
+            layer.kind === "wayleave" ? "wayleave" :
+            layer.kind === "survey" ? "survey" :
+            "other";
+          polygons.push({ layer: layer.prefix, kind: polyKind, rings, label });
           extracted++;
         } else if (g.type === "MultiPolygon") {
           for (const poly of g.coordinates as number[][][][]) {
             const rings = poly.map((ring) =>
               simplifyLine(ring.map(([x, y]) => gridToLatLon(x, y, parsed.srs_id || layer.srsId)), 150)
             );
-            polygons.push({ layer: layer.prefix, kind: layer.kind === "boundary" ? "boundary" : "other", rings, label });
+            const polyKind: MapPolygon["kind"] =
+              layer.kind === "boundary" ? "boundary" :
+              layer.kind === "wayleave" ? "wayleave" :
+              layer.kind === "survey" ? "survey" :
+              "other";
+            polygons.push({ layer: layer.prefix, kind: polyKind, rings, label });
             extracted++;
           }
         }

@@ -6,6 +6,45 @@ import { markAuxLocalUpdate, pushAuxSnapshot } from "./auxSync";
 export type WorkPackageStatus = "Planned" | "In progress" | "Blocked" | "Complete";
 export type WorkPackageType = "Civils" | "Cabling" | "Splicing" | "Testing" | "Other";
 
+export interface AlertRef {
+  severity: string;
+  related_ref: string;
+  category?: string;
+}
+
+export interface WpAlertSummary {
+  count: number;
+  worst_severity: "CRITICAL" | "HIGH" | "MEDIUM" | null;
+  permits: number;
+  blockages: number;
+}
+
+export function summariseWpAlerts(wp: WorkPackage, alerts: AlertRef[]): WpAlertSummary {
+  const permitSet = new Set(
+    wp.linked_permit_refs.map((r) => r.trim().toUpperCase()).filter(Boolean)
+  );
+  const blockageSet = new Set(
+    wp.linked_blockage_refs.map((r) => r.trim().toUpperCase()).filter(Boolean)
+  );
+  let permits = 0;
+  let blockages = 0;
+  let worst: "CRITICAL" | "HIGH" | "MEDIUM" | null = null;
+  for (const a of alerts) {
+    const ref = (a.related_ref || "").trim().toUpperCase();
+    if (!ref) continue;
+    let matched = false;
+    if (permitSet.has(ref)) { permits++; matched = true; }
+    if (blockageSet.has(ref)) { blockages++; matched = true; }
+    if (matched) {
+      const s = a.severity.toUpperCase();
+      if (s === "CRITICAL") worst = "CRITICAL";
+      else if (s === "HIGH" && worst !== "CRITICAL") worst = "HIGH";
+      else if (s === "MEDIUM" && !worst) worst = "MEDIUM";
+    }
+  }
+  return { count: permits + blockages, worst_severity: worst, permits, blockages };
+}
+
 export interface WorkPackage {
   id: string;
   reference: string;

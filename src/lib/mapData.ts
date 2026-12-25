@@ -5,7 +5,7 @@ import { markAuxLocalUpdate, pushAuxSnapshot } from "./auxSync";
 
 export interface MapPoint {
   layer: string;
-  kind: "premise" | "chamber" | "pole" | "blockage" | "permit" | "other";
+  kind: "premise" | "chamber" | "pole" | "blockage" | "permit" | "survey" | "wayleave" | "splicing" | "pia" | "other";
   lat: number;
   lon: number;
   label?: string;
@@ -15,14 +15,14 @@ export interface MapPoint {
 
 export interface MapLine {
   layer: string;
-  kind: "cable" | "duct" | "other";
+  kind: "cable" | "duct" | "pia" | "survey" | "wayleave" | "other";
   coords: [number, number][];
   label?: string;
 }
 
 export interface MapPolygon {
   layer: string;
-  kind: "boundary" | "other";
+  kind: "boundary" | "wayleave" | "survey" | "other";
   rings: [number, number][][];
   label?: string;
 }
