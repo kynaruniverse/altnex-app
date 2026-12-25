@@ -64,7 +64,17 @@ function esc(s: string): string {
 
 function premiseColor(status?: string): string {
   const s = (status || "").toLowerCase();
-  if (s.includes("as built") || s.includes("as-built") || s.includes("in use") || s.includes("ready") || s.includes("rfs") || s === "334130" || s === "14601") return "#22c55e";
+  if (
+    s.includes("as built") ||
+    s.includes("as-built") ||
+    s.includes("in use") ||
+    s.includes("ready") ||
+    s.includes("rfs") ||
+    s === "334130" ||
+    s === "14601"
+  ) {
+    return "#22c55e";
+  }
   if (s.includes("build") || s === "334150") return "#f59e0b";
   if (s.includes("plan") || s === "14621") return "#3b82f6";
   return "#94a3b8";
@@ -75,12 +85,15 @@ function popupHtml(p: MapPoint): string {
   if (p.label) lines.push(`<div style="font-weight:600">${esc(p.label)}</div>`);
   if (p.status) lines.push(`<div>Status: ${esc(p.status)}</div>`);
 
-  // MDU info badge for premises. Per Q16, THP_ON_FAT_COUNT on each distribution point is the dwelling count.
   if (p.kind === "premise" && p.props) {
     const thp = Number(p.props.THP_ON_FAT_COUNT ?? 0);
     const premType = String(p.props.PREM_TYPE_DESCRIPTION ?? "").trim();
     const premTypeLower = premType.toLowerCase();
-    const typeLooksMdu = premTypeLower.includes("mdu") || premTypeLower.includes("multi") || premTypeLower.includes("flat");
+    const typeLooksMdu =
+      premTypeLower.includes("mdu") ||
+      premTypeLower.includes("multi") ||
+      premTypeLower.includes("flat");
+
     if (thp > 1) {
       lines.push(
         `<div style="display:inline-block;margin-top:4px;padding:2px 6px;border-radius:4px;background:#D4A24E;color:#1a1a1a;font-size:10px;font-weight:600">MDU · ${thp} dwellings${premType ? ` · ${esc(premType)}` : ""}</div>`
@@ -97,10 +110,16 @@ function popupHtml(p: MapPoint): string {
   if (p.props) {
     for (const [k, v] of Object.entries(p.props)) {
       if (k === "ASSET_ADDRESS") continue;
-      if (p.kind === "premise" && (k === "THP_ON_FAT_COUNT" || k === "PREM_TYPE_DESCRIPTION" || k === "PREM_TYPE")) continue;
+      if (
+        p.kind === "premise" &&
+        (k === "THP_ON_FAT_COUNT" || k === "PREM_TYPE_DESCRIPTION" || k === "PREM_TYPE")
+      ) {
+        continue;
+      }
       lines.push(`<div style="font-size:11px;color:#a3a3a3">${esc(k)}: ${esc(String(v))}</div>`);
     }
   }
+
   return lines.join("") || esc(p.layer);
 }
 
@@ -148,6 +167,7 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
       splicing: 0,
       pia: 0,
     };
+
     for (const p of mapData.points) {
       if (p.kind === "premise") c.premises++;
       else if (p.kind === "chamber" || p.kind === "pole") c.chambers++;
@@ -158,6 +178,7 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
       else if (p.kind === "splicing") c.splicing++;
       else if (p.kind === "pia") c.pia++;
     }
+
     for (const l of mapData.lines) {
       if (l.kind === "cable") c.cable++;
       else if (l.kind === "duct") c.ducts++;
@@ -165,45 +186,77 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
       else if (l.kind === "survey") c.survey++;
       else if (l.kind === "wayleave") c.wayleave++;
     }
+
     c.boundaries = mapData.polygons.filter((poly) => poly.kind === "boundary").length;
     c.wayleave += mapData.polygons.filter((poly) => poly.kind === "wayleave").length;
     c.survey += mapData.polygons.filter((poly) => poly.kind === "survey").length;
+
     return c;
   }, [mapData, premises]);
+
+  const premiseLegend = useMemo(() => {
+    const map = new Map<string, { label: string; color: string; count: number }>();
+    for (const p of mapData.points) {
+      if (p.kind !== "premise") continue;
+      const color = premiseColor(p.status);
+      const label =
+        color === "#22c55e"
+          ? "AS BUILT / IN USE"
+          : color === "#f59e0b"
+          ? "IN BUILD"
+          : color === "#3b82f6"
+          ? "PLANNED"
+          : "Other";
+      const existing = map.get(color);
+      if (existing) existing.count++;
+      else map.set(color, { label, color, count: 1 });
+    }
+    return Array.from(map.values()).sort((a, b) => b.count - a.count);
+  }, [mapData]);
 
   const hasGeo = Object.values(counts).reduce((s, v) => s + v, 0) > 0;
 
   useEffect(() => {
     if (!hasGeo || mapRef.current) return;
     let cancelled = false;
+
     (async () => {
       const mod: any = await import("leaflet");
       const L: any = mod.default ?? mod;
       if (cancelled || !containerRef.current || mapRef.current) return;
+
       const map = L.map(containerRef.current, {
         zoomControl: true,
         scrollWheelZoom: false,
         attributionControl: true,
         maxZoom: 20,
       });
+
       L.tileLayer(
         "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
         {
-          attribution: 'Tiles &copy; Esri. Sources: Esri, DeLorme, NAVTEQ',
+          attribution: "Tiles &copy; Esri. Sources: Esri, DeLorme, NAVTEQ",
           maxNativeZoom: 16,
           maxZoom: 20,
         }
       ).addTo(map);
+
       map.setView([52.2, -0.1], 6);
       mapRef.current = map;
       LRef.current = L;
       layerRef.current = L.layerGroup().addTo(map);
       setLeafletReady(true);
+
       setTimeout(() => {
-        try { map.invalidateSize(); } catch {}
+        try {
+          map.invalidateSize();
+        } catch {}
       }, 50);
     })();
-    return () => { cancelled = true; };
+
+    return () => {
+      cancelled = true;
+    };
   }, [hasGeo]);
 
   useEffect(() => {
@@ -213,118 +266,119 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
     group.clearLayers();
     const bounds = L.latLngBounds([]);
 
+    const isTouch = Boolean((L as any).Browser?.touch);
+    const haloRadius = isTouch ? 9 : 6;
+
+    function addMarker(
+      lat: number,
+      lon: number,
+      style: { radius: number; color: string; fillColor: string; fillOpacity?: number },
+      popup: string,
+      tooltip?: string
+    ) {
+      const visible = L.circleMarker([lat, lon], {
+        radius: style.radius,
+        color: style.color,
+        fillColor: style.fillColor,
+        fillOpacity: style.fillOpacity ?? 0.9,
+        weight: 1.5,
+        interactive: false,
+      });
+      visible.addTo(group);
+
+      const halo = L.circleMarker([lat, lon], {
+        radius: haloRadius,
+        stroke: false,
+        fill: true,
+        fillColor: "#000000",
+        fillOpacity: 0.001,
+      });
+      halo.bindPopup(popup, { autoPan: true, autoPanPadding: [24, 24], maxWidth: 300 });
+      if (tooltip) {
+        halo.bindTooltip(tooltip, { direction: "top", offset: [0, -4], opacity: 0.9 });
+      }
+      halo.addTo(group);
+      bounds.extend([lat, lon]);
+    }
+
     if (toggles.thp) {
       for (const p of premises) {
-        const m = L.circleMarker([p.lat, p.lon], {
-          radius: 4,
-          color: "#D4A24E",
-          fillColor: "#D4A24E",
-          fillOpacity: 0.85,
-          weight: 1,
-        });
-        m.bindPopup(`<div style="font-weight:600">${esc(p.street || p.id || "Premise")}</div><div style="font-size:11px;color:#a3a3a3">THP premise${p.polygon ? ` · ${esc(p.polygon)}` : ""}</div>`);
-        m.addTo(group);
-        bounds.extend([p.lat, p.lon]);
+        addMarker(
+          p.lat,
+          p.lon,
+          { radius: 5, color: "#D4A24E", fillColor: "#D4A24E", fillOpacity: 0.9 },
+          `<div style="font-weight:600">${esc(p.street || p.id || "Premise")}</div><div style="font-size:11px;color:#a3a3a3">THP premise${p.polygon ? ` · ${esc(p.polygon)}` : ""}</div>`,
+          p.street || p.id || "THP premise"
+        );
       }
     }
 
     for (const p of mapData.points) {
       if (p.kind === "premise") {
         if (!toggles.premises) continue;
-        const m = L.circleMarker([p.lat, p.lon], {
-          radius: 4,
-          color: premiseColor(p.status),
-          fillColor: premiseColor(p.status),
-          fillOpacity: 0.85,
-          weight: 1,
-        });
-        m.bindPopup(popupHtml(p));
-        m.addTo(group);
-        bounds.extend([p.lat, p.lon]);
+        addMarker(
+          p.lat,
+          p.lon,
+          { radius: 5, color: premiseColor(p.status), fillColor: premiseColor(p.status), fillOpacity: 0.9 },
+          popupHtml(p),
+          p.label
+        );
       } else if (p.kind === "chamber" || p.kind === "pole") {
         if (!toggles.chambers) continue;
-        const m = L.circleMarker([p.lat, p.lon], {
-          radius: 3,
-          color: "#e2e8f0",
-          fillColor: "#cbd5e1",
-          fillOpacity: 0.8,
-          weight: 1,
-        });
-        m.bindPopup(popupHtml(p));
-        m.addTo(group);
-        bounds.extend([p.lat, p.lon]);
+        addMarker(
+          p.lat,
+          p.lon,
+          { radius: 4, color: "#e2e8f0", fillColor: "#cbd5e1", fillOpacity: 0.85 },
+          popupHtml(p)
+        );
       } else if (p.kind === "blockage") {
         if (!toggles.blockages) continue;
-        const m = L.circleMarker([p.lat, p.lon], {
-          radius: 5,
-          color: "#ef4444",
-          fillColor: "#ef4444",
-          fillOpacity: 0.8,
-          weight: 1,
-        });
-        m.bindPopup(popupHtml(p));
-        m.addTo(group);
-        bounds.extend([p.lat, p.lon]);
+        addMarker(
+          p.lat,
+          p.lon,
+          { radius: 6, color: "#ef4444", fillColor: "#ef4444", fillOpacity: 0.85 },
+          popupHtml(p)
+        );
       } else if (p.kind === "permit") {
         if (!toggles.permits) continue;
-        const m = L.circleMarker([p.lat, p.lon], {
-          radius: 4,
-          color: "#fb923c",
-          fillColor: "#fb923c",
-          fillOpacity: 0.85,
-          weight: 1,
-        });
-        m.bindPopup(popupHtml(p));
-        m.addTo(group);
-        bounds.extend([p.lat, p.lon]);
+        addMarker(
+          p.lat,
+          p.lon,
+          { radius: 5, color: "#fb923c", fillColor: "#fb923c", fillOpacity: 0.9 },
+          popupHtml(p)
+        );
       } else if (p.kind === "survey") {
         if (!toggles.survey) continue;
-        const m = L.circleMarker([p.lat, p.lon], {
-          radius: 3,
-          color: "#38bdf8",
-          fillColor: "#38bdf8",
-          fillOpacity: 0.75,
-          weight: 1,
-        });
-        m.bindPopup(popupHtml(p));
-        m.addTo(group);
-        bounds.extend([p.lat, p.lon]);
+        addMarker(
+          p.lat,
+          p.lon,
+          { radius: 4, color: "#38bdf8", fillColor: "#38bdf8", fillOpacity: 0.8 },
+          popupHtml(p)
+        );
       } else if (p.kind === "wayleave") {
         if (!toggles.wayleave) continue;
-        const m = L.circleMarker([p.lat, p.lon], {
-          radius: 3,
-          color: "#f472b6",
-          fillColor: "#f472b6",
-          fillOpacity: 0.75,
-          weight: 1,
-        });
-        m.bindPopup(popupHtml(p));
-        m.addTo(group);
-        bounds.extend([p.lat, p.lon]);
+        addMarker(
+          p.lat,
+          p.lon,
+          { radius: 4, color: "#f472b6", fillColor: "#f472b6", fillOpacity: 0.8 },
+          popupHtml(p)
+        );
       } else if (p.kind === "splicing") {
         if (!toggles.splicing) continue;
-        const m = L.circleMarker([p.lat, p.lon], {
-          radius: 3,
-          color: "#a3e635",
-          fillColor: "#a3e635",
-          fillOpacity: 0.75,
-          weight: 1,
-        });
-        m.bindPopup(popupHtml(p));
-        m.addTo(group);
-        bounds.extend([p.lat, p.lon]);
+        addMarker(
+          p.lat,
+          p.lon,
+          { radius: 4, color: "#a3e635", fillColor: "#a3e635", fillOpacity: 0.8 },
+          popupHtml(p)
+        );
       } else if (p.kind === "pia") {
         if (!toggles.pia) continue;
-        const m = L.circleMarker([p.lat, p.lon], {
-          radius: 2,
-          color: "#94a3b8",
-          fillColor: "#94a3b8",
-          fillOpacity: 0.55,
-          weight: 1,
-        });
-        m.bindPopup(popupHtml(p));
-        m.addTo(group);
-        bounds.extend([p.lat, p.lon]);
+        addMarker(
+          p.lat,
+          p.lon,
+          { radius: 3, color: "#94a3b8", fillColor: "#94a3b8", fillOpacity: 0.6 },
+          popupHtml(p)
+        );
       }
     }
 
@@ -337,6 +391,7 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
         bounds.extend(l.coords);
       }
     }
+
     if (toggles.ducts) {
       for (const l of mapData.lines) {
         if (l.kind !== "duct" || l.coords.length < 2) continue;
@@ -346,6 +401,7 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
         bounds.extend(l.coords);
       }
     }
+
     if (toggles.pia) {
       for (const l of mapData.lines) {
         if (l.kind !== "pia" || l.coords.length < 2) continue;
@@ -355,6 +411,7 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
         bounds.extend(l.coords);
       }
     }
+
     if (toggles.survey) {
       for (const l of mapData.lines) {
         if (l.kind !== "survey" || l.coords.length < 2) continue;
@@ -364,6 +421,7 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
         bounds.extend(l.coords);
       }
     }
+
     if (toggles.wayleave) {
       for (const l of mapData.lines) {
         if (l.kind !== "wayleave" || l.coords.length < 2) continue;
@@ -373,6 +431,7 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
         bounds.extend(l.coords);
       }
     }
+
     if (toggles.boundaries) {
       for (const poly of mapData.polygons) {
         if (poly.kind !== "boundary" || poly.rings.length === 0) continue;
@@ -387,6 +446,7 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
         bounds.extend(poly.rings.flat());
       }
     }
+
     if (toggles.wayleave) {
       for (const poly of mapData.polygons) {
         if (poly.kind !== "wayleave" || poly.rings.length === 0) continue;
@@ -401,6 +461,7 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
         bounds.extend(poly.rings.flat());
       }
     }
+
     if (toggles.survey) {
       for (const poly of mapData.polygons) {
         if (poly.kind !== "survey" || poly.rings.length === 0) continue;
@@ -428,7 +489,9 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
   useEffect(() => {
     return () => {
       if (mapRef.current) {
-        try { mapRef.current.remove(); } catch {}
+        try {
+          mapRef.current.remove();
+        } catch {}
         mapRef.current = null;
         layerRef.current = null;
         LRef.current = null;
@@ -438,12 +501,16 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
 
   if (!hasGeo) {
     return (
-      <div className={`bg-neutral-950 border border-neutral-800 rounded-lg flex flex-col items-center justify-center text-center p-4 ${heightClass}`}>
+      <div
+        className={`bg-neutral-950 border border-neutral-800 rounded-lg flex flex-col items-center justify-center text-center p-4 ${heightClass}`}
+      >
         <div className="text-2xl mb-1">🗺️</div>
         <div className="text-sm font-medium text-neutral-300">No map geometry loaded yet</div>
         <p className="text-xs text-neutral-500 mt-1 max-w-md">
           Upload QGIS on THP Progress for premises, or import a GeoPackage on{" "}
-          <Link href="/build-plan" className="text-gold underline">Build Plan</Link>{" "}
+          <Link href="/build-plan" className="text-gold underline">
+            Build Plan
+          </Link>{" "}
           (premises, chambers, fibre cable, blockages).
         </p>
       </div>
@@ -457,24 +524,49 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
           const c = counts[m.key];
           if (!c) return null;
           const active = toggles[m.key];
+          const dotColor =
+            m.key === "premises" && premiseLegend.length > 0 ? premiseLegend[0].color : m.color;
           return (
             <button
               key={m.key}
               type="button"
               onClick={() => setToggles((prev) => ({ ...prev, [m.key]: !prev[m.key] }))}
               className={`flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded border ${
-                active ? "bg-neutral-800 border-neutral-700 text-neutral-200" : "bg-neutral-950 border-neutral-800 text-neutral-500"
+                active
+                  ? "bg-neutral-800 border-neutral-700 text-neutral-200"
+                  : "bg-neutral-950 border-neutral-800 text-neutral-500"
               }`}
             >
-              <span className="inline-block w-2 h-2 rounded-full" style={{ background: m.color, opacity: active ? 1 : 0.35 }} />
+              <span
+                className="inline-block w-2 h-2 rounded-full"
+                style={{ background: dotColor, opacity: active ? 1 : 0.35 }}
+              />
               {m.label} ({c})
             </button>
           );
         })}
       </div>
-      <div className={`relative isolate z-0 rounded-lg overflow-hidden border border-neutral-800 bg-neutral-950 ${heightClass}`}>
+
+      {toggles.premises && premiseLegend.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 text-[10px] text-neutral-400">
+          {premiseLegend.map((l) => (
+            <span
+              key={l.color}
+              className="inline-flex items-center gap-1 bg-neutral-950 border border-neutral-800 rounded px-1.5 py-0.5"
+            >
+              <span className="inline-block w-2 h-2 rounded-full" style={{ background: l.color }} />
+              {l.label} ({l.count})
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div
+        className={`relative isolate z-0 rounded-lg overflow-hidden border border-neutral-800 bg-neutral-950 ${heightClass}`}
+      >
         <div ref={containerRef} className="absolute inset-0" />
       </div>
+
       {mapData.source && (
         <div className="text-[10px] text-neutral-500">
           Source: {mapData.source} · imported {new Date(mapData.imported_at).toLocaleString("en-GB")}
