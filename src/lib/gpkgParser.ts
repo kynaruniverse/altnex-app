@@ -359,11 +359,18 @@ function simplifyLine(coords: [number, number][], maxPoints = 200): [number, num
 }
 
 function rowGet(row: Record<string, unknown>, candidates: string[]): unknown {
+  const normalize = (s: string) => s.toLowerCase().replace(/[\s\-_]/g, "");
   const lower: Record<string, unknown> = {};
-  for (const k of Object.keys(row)) lower[k.toLowerCase()] = row[k];
+  const normalized: Record<string, unknown> = {};
+  for (const k of Object.keys(row)) {
+    lower[k.toLowerCase()] = row[k];
+    normalized[normalize(k)] = row[k];
+  }
   for (const c of candidates) {
     const v = lower[c.toLowerCase()];
     if (v !== undefined && v !== null && v !== "") return v;
+    const nv = normalized[normalize(c)];
+    if (nv !== undefined && nv !== null && nv !== "") return nv;
   }
   return undefined;
 }
@@ -373,7 +380,15 @@ function pickProps(kind: LayerKind, row: Record<string, unknown>): Record<string
     premise: ["PREM_STATE", "PREM_STATE_DESCRIPTION", "PREM_TYPE", "PREM_TYPE_DESCRIPTION", "THP_ON_FAT_COUNT", "ASSET_ADDRESS", "PROJECT_NAME", "BUILD_PHASE", "BUILD_TEAM", "AS_BUILT_APPROVAL"],
     chamber: ["CHAMBER_ID", "ASSET_ID", "FDN_NAME", "PLANT_STRUCTURE_NAME", "NAME", "PROJECT_NAME", "BUILD_PHASE"],
     pole: ["POLE_ID", "ASSET_ID", "PLANT_STRUCTURE_NAME", "NAME", "PROJECT_NAME"],
-    blockage: ["BLOCKAGE_REF", "BLOCKAGE_REFERENCE", "A55_REF", "STATUS", "REPORTED_DATE", "NOTES"],
+    blockage: [
+      "BLOCKAGE_REF", "BLOCKAGE_REFERENCE", "BLOCKAGE_REF_NO",
+      "A55_REF", "A55_REFERENCE", "A55_REF_NO",
+      "STATUS", "BLOCKAGE_STATUS",
+      "REPORTED_DATE", "DATE_REPORTED",
+      "REPAIR_COMPLETED", "REPAIR_DATE", "REPAIR_COMPLETED_DATE",
+      "NOTES", "COMMENTS", "DESCRIPTION",
+      "USRN", "STREET_NAME", "ROAD_STREET",
+    ],    
     permit: ["PERMIT_REFERENCE", "PERMIT_REF", "STATUS", "ROAD_STREET", "STREET", "WORKS_STATUS", "PROPOSED_END_DATE"],
     cable: ["CABLE_NAME", "PLANT_CBL_NAME", "FDN_NAME", "PROJECT_NAME", "LENGTH", "CABLE_TYPE"],
     duct: ["DUCT_NAME", "CONDUIT_ID", "PLANT_STRUCTURE_NAME", "PROJECT_NAME"],

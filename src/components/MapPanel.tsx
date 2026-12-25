@@ -52,11 +52,24 @@ const LAYER_META: Array<{ key: keyof Toggles; label: string; color: string }> = 
   { key: "blockages", label: "Blockages", color: "#ef4444" },
   { key: "permits", label: "Permits", color: "#fb923c" },
   { key: "boundaries", label: "Boundaries", color: "#a78bfa" },
-  { key: "survey", label: "Survey", color: "#38bdf8" },
+  { key: "survey", label: "Survey", color: "#14b8a6" },
   { key: "wayleave", label: "Wayleave", color: "#f472b6" },
   { key: "splicing", label: "Splicing", color: "#a3e635" },
   { key: "pia", label: "PIA", color: "#94a3b8" },
 ];
+
+const KIND_LABELS: Record<string, string> = {
+  premise: "Premise",
+  chamber: "Chamber",
+  pole: "Pole",
+  blockage: "Blockage",
+  permit: "Permit",
+  survey: "Survey item",
+  wayleave: "Wayleave item",
+  splicing: "Splicing item",
+  pia: "PIA item",
+  other: "Item",
+};
 
 function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -82,7 +95,9 @@ function premiseColor(status?: string): string {
 
 function popupHtml(p: MapPoint): string {
   const lines: string[] = [];
-  if (p.label) lines.push(`<div style="font-weight:600">${esc(p.label)}</div>`);
+
+  const heading = p.label || KIND_LABELS[p.kind] || p.layer;
+  lines.push(`<div style="font-weight:600">${esc(heading)}</div>`);
   if (p.status) lines.push(`<div>Status: ${esc(p.status)}</div>`);
 
   if (p.kind === "premise" && p.props) {
@@ -107,6 +122,7 @@ function popupHtml(p: MapPoint): string {
     }
   }
 
+  let propsShown = 0;
   if (p.props) {
     for (const [k, v] of Object.entries(p.props)) {
       if (k === "ASSET_ADDRESS") continue;
@@ -116,11 +132,19 @@ function popupHtml(p: MapPoint): string {
       ) {
         continue;
       }
+      if (v === "" || v === null || v === undefined) continue;
       lines.push(`<div style="font-size:11px;color:#a3a3a3">${esc(k)}: ${esc(String(v))}</div>`);
+      propsShown++;
     }
   }
 
-  return lines.join("") || esc(p.layer);
+  if (!p.label && propsShown === 0 && p.kind !== "premise") {
+    lines.push(
+      `<div style="font-size:11px;color:#737373;margin-top:4px">No extra metadata in this export.</div>`
+    );
+  }
+
+  return lines.join("");
 }
 
 export default function MapPanel({ heightClass = "h-72" }: { heightClass?: string }) {
@@ -274,8 +298,10 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
       lon: number,
       style: { radius: number; color: string; fillColor: string; fillOpacity?: number },
       popup: string,
-      tooltip?: string
+      tooltip?: string,
+      zOffset?: number
     ) {
+      const z = zOffset ?? 0;
       const visible = L.circleMarker([lat, lon], {
         radius: style.radius,
         color: style.color,
@@ -283,6 +309,7 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
         fillOpacity: style.fillOpacity ?? 0.9,
         weight: 1.5,
         interactive: false,
+        zIndexOffset: z,
       });
       visible.addTo(group);
 
@@ -292,6 +319,7 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
         fill: true,
         fillColor: "#000000",
         fillOpacity: 0.001,
+        zIndexOffset: z + 1,
       });
       halo.bindPopup(popup, { autoPan: true, autoPanPadding: [24, 24], maxWidth: 300 });
       if (tooltip) {
@@ -308,7 +336,8 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
           p.lon,
           { radius: 5, color: "#D4A24E", fillColor: "#D4A24E", fillOpacity: 0.9 },
           `<div style="font-weight:600">${esc(p.street || p.id || "Premise")}</div><div style="font-size:11px;color:#a3a3a3">THP premise${p.polygon ? ` · ${esc(p.polygon)}` : ""}</div>`,
-          p.street || p.id || "THP premise"
+          p.street || p.id || "THP premise",
+          100
         );
       }
     }
@@ -321,7 +350,8 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
           p.lon,
           { radius: 5, color: premiseColor(p.status), fillColor: premiseColor(p.status), fillOpacity: 0.9 },
           popupHtml(p),
-          p.label
+          p.label,
+          0
         );
       } else if (p.kind === "chamber" || p.kind === "pole") {
         if (!toggles.chambers) continue;
@@ -329,7 +359,9 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
           p.lat,
           p.lon,
           { radius: 4, color: "#e2e8f0", fillColor: "#cbd5e1", fillOpacity: 0.85 },
-          popupHtml(p)
+          popupHtml(p),
+          undefined,
+          -100
         );
       } else if (p.kind === "blockage") {
         if (!toggles.blockages) continue;
@@ -337,7 +369,9 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
           p.lat,
           p.lon,
           { radius: 6, color: "#ef4444", fillColor: "#ef4444", fillOpacity: 0.85 },
-          popupHtml(p)
+          popupHtml(p),
+          undefined,
+          1000
         );
       } else if (p.kind === "permit") {
         if (!toggles.permits) continue;
@@ -345,15 +379,19 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
           p.lat,
           p.lon,
           { radius: 5, color: "#fb923c", fillColor: "#fb923c", fillOpacity: 0.9 },
-          popupHtml(p)
+          popupHtml(p),
+          undefined,
+          500
         );
       } else if (p.kind === "survey") {
         if (!toggles.survey) continue;
         addMarker(
           p.lat,
           p.lon,
-          { radius: 4, color: "#38bdf8", fillColor: "#38bdf8", fillOpacity: 0.8 },
-          popupHtml(p)
+          { radius: 4, color: "#14b8a6", fillColor: "#14b8a6", fillOpacity: 0.8 },
+          popupHtml(p),
+          undefined,
+          -200
         );
       } else if (p.kind === "wayleave") {
         if (!toggles.wayleave) continue;
@@ -361,7 +399,9 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
           p.lat,
           p.lon,
           { radius: 4, color: "#f472b6", fillColor: "#f472b6", fillOpacity: 0.8 },
-          popupHtml(p)
+          popupHtml(p),
+          undefined,
+          -200
         );
       } else if (p.kind === "splicing") {
         if (!toggles.splicing) continue;
@@ -369,7 +409,9 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
           p.lat,
           p.lon,
           { radius: 4, color: "#a3e635", fillColor: "#a3e635", fillOpacity: 0.8 },
-          popupHtml(p)
+          popupHtml(p),
+          undefined,
+          300
         );
       } else if (p.kind === "pia") {
         if (!toggles.pia) continue;
@@ -377,7 +419,9 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
           p.lat,
           p.lon,
           { radius: 3, color: "#94a3b8", fillColor: "#94a3b8", fillOpacity: 0.6 },
-          popupHtml(p)
+          popupHtml(p),
+          undefined,
+          -300
         );
       }
     }
@@ -415,7 +459,7 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
     if (toggles.survey) {
       for (const l of mapData.lines) {
         if (l.kind !== "survey" || l.coords.length < 2) continue;
-        const line = L.polyline(l.coords, { color: "#38bdf8", weight: 1, opacity: 0.55, dashArray: "2 4" });
+        const line = L.polyline(l.coords, { color: "#14b8a6", weight: 1, opacity: 0.55, dashArray: "2 4" });
         if (l.label) line.bindPopup(esc(l.label));
         line.addTo(group);
         bounds.extend(l.coords);
@@ -466,9 +510,9 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
       for (const poly of mapData.polygons) {
         if (poly.kind !== "survey" || poly.rings.length === 0) continue;
         const shape = L.polygon(poly.rings, {
-          color: "#38bdf8",
+          color: "#14b8a6",
           weight: 1,
-          fillColor: "#38bdf8",
+          fillColor: "#14b8a6",
           fillOpacity: 0.05,
         });
         if (poly.label) shape.bindPopup(esc(poly.label));
