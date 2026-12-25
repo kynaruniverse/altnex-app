@@ -271,14 +271,6 @@ export default function CommandCenter() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="hidden sm:flex items-center gap-2 bg-neutral-900 border border-neutral-800 rounded px-3 py-1.5 text-xs">
-            <span className="text-neutral-500">Project area</span>
-            <span className="text-neutral-200 font-medium">Current project</span>
-          </div>
-          <div className="hidden sm:flex items-center gap-2 bg-neutral-900 border border-neutral-800 rounded px-3 py-1.5 text-xs">
-            <span className="text-neutral-500">Period</span>
-            <span className="text-neutral-200 font-medium">Current sprint</span>
-          </div>
           <button
             onClick={handleRefresh}
             className="bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 px-3 py-1.5 rounded text-sm flex items-center gap-1.5"

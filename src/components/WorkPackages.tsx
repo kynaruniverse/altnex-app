@@ -27,6 +27,17 @@ type Tab = "wp" | "dp" | "tasks";
 const WP_STATUSES: WorkPackageStatus[] = ["Planned", "In progress", "Blocked", "Complete"];
 const WP_TYPES: WorkPackageType[] = ["Civils", "Cabling", "Splicing", "Testing", "Other"];
 
+function dedupeById<T extends { id: string }>(arr: T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const x of arr) {
+    if (seen.has(x.id)) continue;
+    seen.add(x.id);
+    out.push(x);
+  }
+  return out;
+}
+
 export default function WorkPackages() {
   const [tab, setTab] = useState<Tab>("wp");
   const [wps, setWps] = useState<WorkPackage[]>([]);
@@ -59,8 +70,8 @@ export default function WorkPackages() {
       const cfg = loadWorkspaceConfig();
       setProject(cfg.projectName);
       setArea(cfg.areaName);
-      setWps(loadWorkPackages());
-      setDp(loadDailyProgress());
+      setWps(dedupeById(loadWorkPackages()));
+      setDp(dedupeById(loadDailyProgress()));
       const ps = loadStore().permits;
       setAlerts((ps?.alerts ?? []) as AlertRef[]);
     };
@@ -140,9 +151,18 @@ export default function WorkPackages() {
   }
 
   function loadSamples() {
-    persistWps([...SAMPLE_WORK_PACKAGES, ...wps]);
-    persistDp([...SAMPLE_DAILY_PROGRESS, ...dp]);
+    const existingWpIds = new Set(wps.map((w) => w.id));
+    const existingDpIds = new Set(dp.map((d) => d.id));
+    const newWps = SAMPLE_WORK_PACKAGES.filter((w) => !existingWpIds.has(w.id));
+    const newDp = SAMPLE_DAILY_PROGRESS.filter((d) => !existingDpIds.has(d.id));
+    if (newWps.length === 0 && newDp.length === 0) return;
+    if (newWps.length > 0) persistWps([...newWps, ...wps]);
+    if (newDp.length > 0) persistDp([...newDp, ...dp]);
   }
+
+  const missingWpSamples = SAMPLE_WORK_PACKAGES.some((s) => !wps.some((w) => w.id === s.id));
+  const missingDpSamples = SAMPLE_DAILY_PROGRESS.some((s) => !dp.some((d) => d.id === s.id));
+  const canLoadSamples = missingWpSamples || missingDpSamples;
 
   return (
     <div className="space-y-6">
@@ -158,11 +178,11 @@ export default function WorkPackages() {
         <div>
           <h1 className="text-2xl font-bold">Work Packages &amp; Jobs</h1>
           <p className="text-sm text-neutral-400 mt-1">
-            Base 3 light version (local storage). Feeds the 24h Works Overview on the Dashboard.
+            Work Packages, Daily Progress and Tasks. Feeds the 24h Works Overview on the Dashboard.
           </p>
         </div>
-        <button onClick={loadSamples} className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 px-3 py-1.5 rounded text-sm">
-          Load samples
+        <button onClick={loadSamples} disabled={!canLoadSamples} className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 disabled:opacity-40 px-3 py-1.5 rounded text-sm">
+          {canLoadSamples ? "Load samples" : "Samples loaded"}
         </button>
       </div>
 

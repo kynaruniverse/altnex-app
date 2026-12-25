@@ -5,6 +5,17 @@ import { loadWorkspaceConfig } from "@/lib/workspace";
 
 const STATUSES: TaskStatus[] = ["Planned", "On track", "In progress", "At risk", "Complete"];
 
+function dedupeById<T extends { id: string }>(arr: T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const x of arr) {
+    if (seen.has(x.id)) continue;
+    seen.add(x.id);
+    out.push(x);
+  }
+  return out;
+}
+
 export default function TasksJobs() {
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [title, setTitle] = useState("");
@@ -16,10 +27,15 @@ export default function TasksJobs() {
   const [workPackage, setWorkPackage] = useState("");
 
   useEffect(() => {
-    const cfg = loadWorkspaceConfig();
-    setProject(cfg.projectName);
-    setArea(cfg.areaName);
-    setTasks(loadTasks());
+    const reload = () => {
+      const cfg = loadWorkspaceConfig();
+      setProject(cfg.projectName);
+      setArea(cfg.areaName);
+      setTasks(dedupeById(loadTasks()));
+    };
+    reload();
+    window.addEventListener("storage", reload);
+    return () => window.removeEventListener("storage", reload);
   }, []);
 
   function persist(next: TaskItem[]) {
@@ -55,8 +71,13 @@ export default function TasksJobs() {
   }
 
   function loadSamples() {
-    persist([...SAMPLE_TASKS, ...tasks]);
+    const existing = new Set(tasks.map((t) => t.id));
+    const fresh = SAMPLE_TASKS.filter((t) => !existing.has(t.id));
+    if (fresh.length === 0) return;
+    persist([...fresh, ...tasks]);
   }
+
+  const canLoadSamples = SAMPLE_TASKS.some((s) => !tasks.some((t) => t.id === s.id));
 
   return (
     <div className="space-y-6">
@@ -69,9 +90,10 @@ export default function TasksJobs() {
         </div>
         <button
           onClick={loadSamples}
-          className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 px-3 py-1.5 rounded text-sm"
+          disabled={!canLoadSamples}
+          className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 disabled:opacity-40 px-3 py-1.5 rounded text-sm"
         >
-          Load sample tasks
+          {canLoadSamples ? "Load sample tasks" : "Samples loaded"}
         </button>
       </div>
 
