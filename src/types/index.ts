@@ -211,3 +211,65 @@ export interface NonComplianceRecord {
   ha_response?: string;
   promoter_response?: string;
 }
+
+/* ---------- A55 Traffic Management Stoppage Report ---------- */
+
+export type A55ReportStatus = "Draft" | "Submitted" | "Resolved";
+export type A55TrafficControl = "Survey Required" | "2 Way" | "3 Way" | "None";
+export type A55PrivateProperty = "Yes" | "No" | "Don't Know";
+export type A55DuctType = "PVC" | "Steel" | "Other";
+export type A55BoreFull = "0-50" | "51-75" | "76-90" | "91-100";
+
+export interface A55ReportWorkRequired {
+  desilt: boolean;
+  blockage: boolean;
+  surface: boolean;
+  traffic_management: boolean;
+}
+
+export interface A55ReportDistances {
+  soft_m: number;
+  footway_m: number;
+  carriageway_m: number;
+}
+
+export interface A55ReportLengths {
+  l1: A55ReportDistances;
+  l2: A55ReportDistances;
+  l3: A55ReportDistances;
+}
+
+export interface A55Report {
+  id: string;
+  reference: string;
+  date: string;
+  status: A55ReportStatus;
+  blockage_ref?: string;
+  permit_ref?: string;
+  work_package_ref?: string;
+  work_required: A55ReportWorkRequired;
+  traffic_control: A55TrafficControl;
+  engineer: string;
+  tel_no: string;
+  exchange: string;
+  dfe_ref: string;
+  os_ref: string;
+  ouc: string;
+  cow_est_no: string;
+  css_cosmoss_ord_no: string;
+  private_property: A55PrivateProperty;
+  box_a_type: string;
+  box_b_type: string;
+  duct_section_no: string;
+  ee_section_length_m: number;
+  duct_type: A55DuctType;
+  percentage_bore_full: A55BoreFull;
+  no_of_cables_in_bore: number;
+  proposed_cable: string;
+  proposed_cable_diameter_mm: number;
+  lengths: A55ReportLengths;
+  comments: string;
+  rodded_both_ways: boolean;
+  created_at: string;
+  last_updated: string;
+}

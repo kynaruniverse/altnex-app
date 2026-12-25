@@ -1,3 +1,4 @@
+import type { A55Report } from "@/types";
 import { pushSnapshot, fetchSnapshots, pushSnapshotHistory } from "./supabaseSync";
 import { syncAuxFromSupabase } from "./auxSync";
 import { getWorkspaceId } from "./settings";
@@ -87,14 +88,15 @@ export interface PermitsSnapshot {
     blockages_overdue_a55b: number;
     blockages_due_soon_a55b: number;
     total_blockages: number;
-    s74_count?: number;
-    s74_final_gbp?: number;
-    s74_draft_gbp?: number;
-    fpn_count?: number;
-    fpn_open_count?: number;
-    nc_count?: number;
-    last_updated: string;
-  }
+      s74_count?: number;
+      s74_final_gbp?: number;
+      s74_draft_gbp?: number;
+      fpn_count?: number;
+      fpn_open_count?: number;
+      nc_count?: number;
+      a55_reports?: A55Report[];
+      last_updated: string;
+    }
 
 export interface StoreSchema {
   thp: ThpSnapshot | null;

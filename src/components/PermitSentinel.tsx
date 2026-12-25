@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Permit, A55Blockage, PermitRisk, BlockageRisk, SentinelAlert, RiskLevel,
-  Section74Charge, FpnFine, NonComplianceRecord,
+  Section74Charge, FpnFine, NonComplianceRecord, A55Report,
 } from "@/types";
 import {
   parsePermitsCSV, parseBlockagesCSV,
@@ -11,10 +11,12 @@ import {
   normalizePermitFromApi,
   SAMPLE_PERMITS_CSV, SAMPLE_BLOCKAGES_CSV,
   SAMPLE_S74_CSV, SAMPLE_FPN_CSV, SAMPLE_NC_CSV,
+  SAMPLE_A55_REPORTS, cloneA55Report,
 } from "@/lib/streetManager";
 import { loadSettings } from "@/lib/settings";
 import PageIntro from "./PageIntro";
-import { savePermitsSnapshot } from "@/lib/store";
+import A55ReportTab from "./A55ReportTab";
+import { savePermitsSnapshot, loadStore } from "@/lib/store";
 
 export default function PermitSentinel() {
   const [permits, setPermits] = useState<Permit[]>([]);
@@ -22,6 +24,8 @@ export default function PermitSentinel() {
   const [s74Charges, setS74Charges] = useState<Section74Charge[]>([]);
   const [fpnFines, setFpnFines] = useState<FpnFine[]>([]);
   const [nonCompliance, setNonCompliance] = useState<NonComplianceRecord[]>([]);
+  const [a55Reports, setA55Reports] = useState<A55Report[]>([]);
+  const [section, setSection] = useState<"compliance" | "a55">("compliance");
   const [permitsFile, setPermitsFile] = useState("");
   const [blockagesFile, setBlockagesFile] = useState("");
   const [s74File, setS74File] = useState("");
@@ -41,6 +45,13 @@ export default function PermitSentinel() {
   useEffect(() => {
     const s = loadSettings();
     setHasSmKey(Boolean(s.streetManagerKey.trim()));
+  }, []);
+
+  useEffect(() => {
+    const snap = loadStore().permits;
+    if (snap?.a55_reports?.length) {
+      setA55Reports(snap.a55_reports.map(cloneA55Report));
+    }
   }, []);
   const permitRef = useRef<HTMLInputElement>(null);
   const blockageRef = useRef<HTMLInputElement>(null);
@@ -142,7 +153,8 @@ export default function PermitSentinel() {
       blockages.length === 0 &&
       s74Charges.length === 0 &&
       fpnFines.length === 0 &&
-      nonCompliance.length === 0
+      nonCompliance.length === 0 &&
+      a55Reports.length === 0
     ) return;
     const counts = { critical: 0, high: 0, medium: 0, low: 0 };
     permitRisks.forEach((pr) => {
@@ -173,9 +185,10 @@ export default function PermitSentinel() {
       fpn_count: fpnFines.length || undefined,
       fpn_open_count: fpnOpenCount || undefined,
       nc_count: nonCompliance.length || undefined,
+      a55_reports: a55Reports.length ? a55Reports : undefined,
       last_updated: new Date().toISOString(),
     });
-  }, [permits, blockages, permitRisks, blockageRisks, alerts, summary, s74Charges, fpnFines, nonCompliance, s74TotalFinal, s74TotalDraft]);
+  }, [permits, blockages, permitRisks, blockageRisks, alerts, summary, s74Charges, fpnFines, nonCompliance, s74TotalFinal, s74TotalDraft, a55Reports]);
 
   async function handleCsvFile(file: File) {
     setError("");
@@ -289,7 +302,8 @@ export default function PermitSentinel() {
     setS74Charges(parseS74CSV(SAMPLE_S74_CSV));
     setFpnFines(parseFpnCSV(SAMPLE_FPN_CSV));
     setNonCompliance(parseNonComplianceCSV(SAMPLE_NC_CSV));
-    setPermitsFile("sample-permits.csv");
+    setA55Reports(SAMPLE_A55_REPORTS.map(cloneA55Report));
+    setPermitsFile("sample-permits  .csv");
     setBlockagesFile("sample-blockages.csv");
     setS74File("sample-s74.csv");
     setFpnFile("sample-fpn.csv");
@@ -304,9 +318,17 @@ export default function PermitSentinel() {
     if (!confirm("Clear all loaded Street Manager data? This won't affect anything already saved in the cloud.")) return;
     setPermits([]); setBlockages([]);
     setS74Charges([]); setFpnFines([]); setNonCompliance([]);
+    setA55Reports([]);
     setPermitsFile(""); setBlockagesFile("");
     setS74File(""); setFpnFile(""); setNcFile("");
     setError("");
+    savePermitsSnapshot({
+      total_permits: 0, critical: 0, high: 0, medium: 0, low: 0,
+      total_exposure: 0, daily_burn: 0, alerts: [],
+      blockages_overdue_a55b: 0, blockages_due_soon_a55b: 0, total_blockages: 0,
+      a55_reports: undefined,
+      last_updated: new Date().toISOString(),
+    });
   }
 
   const loadedParts: string[] = [];
@@ -350,6 +372,32 @@ export default function PermitSentinel() {
         </div>
       </div>
 
+      {/* Tab switcher */}
+      <div className="flex gap-1 border-b border-neutral-800 overflow-x-auto">
+        <button
+          onClick={() => setSection("compliance")}
+          className={`px-4 py-2 text-sm whitespace-nowrap rounded-t ${
+            section === "compliance"
+              ? "bg-neutral-900 text-gold border-b-2 border-gold"
+              : "text-neutral-400 hover:text-neutral-200"
+          }`}
+        >
+          Permits &amp; Compliance
+        </button>
+        <button
+          onClick={() => setSection("a55")}
+          className={`px-4 py-2 text-sm whitespace-nowrap rounded-t ${
+            section === "a55"
+              ? "bg-neutral-900 text-gold border-b-2 border-gold"
+              : "text-neutral-400 hover:text-neutral-200"
+          }`}
+        >
+          A55 &amp; A55b{a55Reports.length > 0 ? ` (${a55Reports.length})` : ""}
+        </button>
+      </div>
+
+      {section === "compliance" && (
+        <>
       {/* Upload */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
@@ -802,6 +850,17 @@ export default function PermitSentinel() {
         <div className="text-center text-neutral-500 text-sm py-8 border border-dashed border-neutral-800 rounded-lg">
           Upload a Street Manager CSV (Permits, S74, FPN, or Non-Compliance) and/or an A55 blockages CSV, or click <span className="text-neutral-300">Load Sample</span> to see the engine in action.
         </div>
+      )}
+        </>
+      )}
+      
+      {section === "a55" && (
+        <A55ReportTab
+          reports={a55Reports}
+          onChange={setA55Reports}
+          blockages={blockages}
+          permits={permits}
+        />
       )}
 
       <div className="text-xs text-neutral-600 text-center pt-4">

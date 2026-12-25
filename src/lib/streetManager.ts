@@ -1,6 +1,7 @@
 import {
   Permit, A55Blockage, PermitRisk, BlockageRisk, SentinelAlert, RiskLevel,
   Section74Charge, FpnFine, NonComplianceRecord,
+  A55Report, A55ReportStatus, A55TrafficControl, A55PrivateProperty, A55DuctType, A55BoreFull,
 } from "@/types";
 import { addWorkingDays, workingDaysBetween, calendarDaysBetween, parseDateOnly, todayDateOnly } from "./workingDays";
 
@@ -8,6 +9,12 @@ export const S74_RATE_TRAFFIC_SENSITIVE = 10000;      // Cat 0-2
 export const S74_RATE_NON_TRAFFIC_SENSITIVE = 2500;   // Cat 3-4
 export const A55B_WORKING_DAYS = 5;
 export const GEO_MATCH_RADIUS_M = 50;
+
+export const A55_STATUSES: A55ReportStatus[] = ["Draft", "Submitted", "Resolved"];
+export const A55_TRAFFIC_CONTROLS: A55TrafficControl[] = ["None", "Survey Required", "2 Way", "3 Way"];
+export const A55_PRIVATE_PROPERTY: A55PrivateProperty[] = ["No", "Yes", "Don't Know"];
+export const A55_DUCT_TYPES: A55DuctType[] = ["PVC", "Steel", "Other"];
+export const A55_BORE_FULL: A55BoreFull[] = ["0-50", "51-75", "76-90", "91-100"];
 
 /* ---------- CSV parsing ---------- */
 
@@ -628,3 +635,168 @@ SAMPLE-WR-1,FPN-SAMPLE-001,Issued,FPN001,10-11-2026,Works outside permitted hour
 
 export const SAMPLE_NC_CSV = `Non-compliance reference number,Promoter,Highway Authority,Created date,No of inspections,Non-compliance status,HA response,HA response date,Promoter response,Promoter response date,Most recent inspection type,Most recent inspection outcome,Most recent inspection promoter response status,Most recent inspection HA response status
 NC-SAMPLE-001,SAMPLE PROMOTER LTD,ESSEX COUNTY COUNCIL,12-11-2026,2,Open,Reinstatement poor,15-11-2026,Pending review,,Follow-up,Failed,Pending,Open`;
+
+/* ---------- A55 report helpers ---------- */
+
+export function newA55ReportId(): string {
+  return `a55-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+export function emptyA55Report(): A55Report {
+  const now = new Date().toISOString();
+  const today = now.slice(0, 10);
+  return {
+    id: newA55ReportId(),
+    reference: "",
+    date: today,
+    status: "Draft",
+    work_required: { desilt: false, blockage: true, surface: false, traffic_management: false },
+    traffic_control: "None",
+    engineer: "",
+    tel_no: "",
+    exchange: "",
+    dfe_ref: "",
+    os_ref: "",
+    ouc: "",
+    cow_est_no: "",
+    css_cosmoss_ord_no: "",
+    private_property: "No",
+    box_a_type: "",
+    box_b_type: "",
+    duct_section_no: "",
+    ee_section_length_m: 0,
+    duct_type: "PVC",
+    percentage_bore_full: "0-50",
+    no_of_cables_in_bore: 0,
+    proposed_cable: "",
+    proposed_cable_diameter_mm: 0,
+    lengths: {
+      l1: { soft_m: 0, footway_m: 0, carriageway_m: 0 },
+      l2: { soft_m: 0, footway_m: 0, carriageway_m: 0 },
+      l3: { soft_m: 0, footway_m: 0, carriageway_m: 0 },
+    },
+    comments: "",
+    rodded_both_ways: false,
+    created_at: now,
+    last_updated: now,
+  };
+}
+
+export function cloneA55Report(r: A55Report): A55Report {
+  const l = r.lengths ?? {
+    l1: { soft_m: 0, footway_m: 0, carriageway_m: 0 },
+    l2: { soft_m: 0, footway_m: 0, carriageway_m: 0 },
+    l3: { soft_m: 0, footway_m: 0, carriageway_m: 0 },
+  };
+  const wr = r.work_required ?? { desilt: false, blockage: true, surface: false, traffic_management: false };
+  return {
+    ...r,
+    work_required: { ...wr },
+    lengths: {
+      l1: { ...l.l1 },
+      l2: { ...l.l2 },
+      l3: { ...l.l3 },
+    },
+  };
+}
+
+export function validateA55Report(r: A55Report): { ok: boolean; missing: string[] } {
+  const missing: string[] = [];
+  if (!r.reference.trim()) missing.push("Reference");
+  if (!r.date) missing.push("Date");
+  if (!r.work_required.desilt && !r.work_required.blockage && !r.work_required.surface && !r.work_required.traffic_management) {
+    missing.push("At least one work required");
+  }
+  if (!r.engineer.trim()) missing.push("Engineer");
+  if (!r.blockage_ref && !r.os_ref.trim()) missing.push("Blockage ref or O/S grid ref");
+  if (!r.rodded_both_ways) missing.push("Rodded from both ways");
+  return { ok: missing.length === 0, missing };
+}
+
+export function summariseA55Reports(reports: A55Report[]): { total: number; draft: number; submitted: number; resolved: number } {
+  const counts = { total: reports.length, draft: 0, submitted: 0, resolved: 0 };
+  for (const r of reports) {
+    if (r.status === "Submitted") counts.submitted++;
+    else if (r.status === "Resolved") counts.resolved++;
+    else counts.draft++;
+  }
+  return counts;
+}
+
+export const SAMPLE_A55_REPORTS: A55Report[] = [
+  {
+    id: "a55-sample-1",
+    reference: "A55-CB1-8401",
+    date: "2026-12-11",
+    status: "Submitted",
+    blockage_ref: "A55-CB1-8401",
+    permit_ref: "TSR-2026-001",
+    work_package_ref: "WP-CIV-01",
+    work_required: { desilt: false, blockage: true, surface: false, traffic_management: false },
+    traffic_control: "None",
+    engineer: "Shaun Goddard",
+    tel_no: "7557038805",
+    exchange: "IVER V8048",
+    dfe_ref: "",
+    os_ref: "545205,258305",
+    ouc: "",
+    cow_est_no: "WCGMM10N",
+    css_cosmoss_ord_no: "",
+    private_property: "No",
+    box_a_type: "JMF104",
+    box_b_type: "JMF106",
+    duct_section_no: "DS-01",
+    ee_section_length_m: 85,
+    duct_type: "PVC",
+    percentage_bore_full: "0-50",
+    no_of_cables_in_bore: 2,
+    proposed_cable: "TBC",
+    proposed_cable_diameter_mm: 25,
+    lengths: {
+      l1: { soft_m: 12, footway_m: 20, carriageway_m: 53 },
+      l2: { soft_m: 0, footway_m: 40, carriageway_m: 0 },
+      l3: { soft_m: 0, footway_m: 0, carriageway_m: 0 },
+    },
+    comments: "Two spans tree surgery required from DP4 (WP4) to WP5. Bangers Road South.",
+    rodded_both_ways: true,
+    created_at: "2026-12-11T09:00:00.000Z",
+    last_updated: "2026-12-11T09:00:00.000Z",
+  },
+  {
+    id: "a55-sample-2",
+    reference: "A55-CB1-8402",
+    date: "2026-12-13",
+    status: "Draft",
+    blockage_ref: "A55-CB1-8402",
+    permit_ref: "TSR-2026-002",
+    work_required: { desilt: false, blockage: true, surface: false, traffic_management: false },
+    traffic_control: "Survey Required",
+    engineer: "Shaun Goddard",
+    tel_no: "",
+    exchange: "IVER V8048",
+    dfe_ref: "",
+    os_ref: "545352,258422",
+    ouc: "",
+    cow_est_no: "",
+    css_cosmoss_ord_no: "",
+    private_property: "Don't Know",
+    box_a_type: "JMF106",
+    box_b_type: "JMF104",
+    duct_section_no: "DS-02",
+    ee_section_length_m: 60,
+    duct_type: "PVC",
+    percentage_bore_full: "51-75",
+    no_of_cables_in_bore: 1,
+    proposed_cable: "",
+    proposed_cable_diameter_mm: 0,
+    lengths: {
+      l1: { soft_m: 0, footway_m: 0, carriageway_m: 0 },
+      l2: { soft_m: 0, footway_m: 0, carriageway_m: 0 },
+      l3: { soft_m: 0, footway_m: 0, carriageway_m: 0 },
+    },
+    comments: "Awaiting rod both ends.",
+    rodded_both_ways: false,
+    created_at: "2026-12-13T10:30:00.000Z",
+    last_updated: "2026-12-13T10:30:00.000Z",
+  },
+];
