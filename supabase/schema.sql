@@ -9,10 +9,22 @@
 
 create table if not exists public.altnex_snapshots (
   workspace_id text not null default 'main',
-  module text not null check (module in ('thp', 'otdr', 'permits')),
+  module text not null check (module in (
+    'thp', 'otdr', 'permits', 'workpackages', 'dailyprogress', 'tasks', 'workspace', 'mapdata'
+  )),
   data jsonb not null,
   updated_at timestamptz not null default now(),
   primary key (workspace_id, module)
+);
+
+-- If you ran an earlier version of this file with only ('thp','otdr','permits'),
+-- the create table above is a no-op on your existing table and the check
+-- constraint stays at 3 modules. Run these two statements once to update the
+-- constraint to the current 8-module list:
+--
+--   alter table public.altnex_snapshots drop constraint if exists altnex_snapshots_module_check;
+--   alter table public.altnex_snapshots add constraint altnex_snapshots_module_check
+--     check (module in ('thp','otdr','permits','workpackages','dailyprogress','tasks','workspace','mapdata'));
 );
 
 create index if not exists idx_altnex_snapshots_workspace

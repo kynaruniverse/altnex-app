@@ -132,7 +132,7 @@ export default function OtdrAuditor() {
         if (!manualTarget) {
           throw new Error(
             locationMode === "auto"
-              ? "Auto-match needs a QGIS layer.  upload one on the THP page, or switch to Manual mode below."
+              ? "Auto-match needs a QGIS layer. Upload one on the THP page, or switch to Manual mode below."
               : "Enter both latitude and longitude (or eastings and northings) before uploading photos"
           );
         }
@@ -559,7 +559,7 @@ export default function OtdrAuditor() {
                   <div className="text-neutral-300 mt-1">
                     {p.result.gps_pass ? "Matched to " : "Nearest premise: "}
                     {p.result.matched_premise.id || "premise"}
-                    {p.result.matched_premise.street && ` . ${p.result.matched_premise.street}`}
+                    {p.result.matched_premise.street && ` · ${p.result.matched_premise.street}`}
                     {p.result.matched_premise.polygon && ` (${p.result.matched_premise.polygon})`}
                     {p.result.distance_m !== undefined && ` · ${p.result.distance_m}m away`}
                     {p.result.gps_pass ? " ✓" : " ❌"}

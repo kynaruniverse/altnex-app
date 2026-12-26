@@ -149,7 +149,7 @@ function pickTopAction(store: StoreSchema): string | null {
     const overrun = store.permits.alerts.find((a) => a.category === "S74_OVERRUN");
     if (overrun) return `${overrun.title}. ${overrun.message} Apply for permit variation immediately.`;
     const a55Overdue = store.permits.alerts.find((a) => a.category === "A55B_OVERDUE");
-    if (a55Overdue) return `Submit A55b pack for ${a55Overdue.related_ref} immediately . deadline passed.`;
+    if (a55Overdue) return `Submit A55b pack for ${a55Overdue.related_ref} immediately. Deadline passed.`;
     const a55Soon = store.permits.alerts.find((a) => a.category === "A55B_SOON");
     if (a55Soon) return `Prepare A55b evidence pack for ${a55Soon.related_ref}.`;
   }

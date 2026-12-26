@@ -115,6 +115,7 @@ export async function syncAuxFromSupabase(
     let pulled = 0;
     let pushed = 0;
     const seen = new Set<AuxModule>();
+    const touched = new Set<AuxModule>();
 
     for (const row of auxRows) {
       const module = row.module as AuxModule;
@@ -123,12 +124,13 @@ export async function syncAuxFromSupabase(
       const localRaw = localStorage.getItem(localKey);
       const cloudTime = new Date(row.updated_at).getTime();
       const metaTime = meta[module] ? new Date(meta[module]).getTime() : 0;
-
+    
       if (!localRaw || cloudTime > metaTime + 1000) {
         try {
           localStorage.setItem(localKey, JSON.stringify(row.data));
           meta[module] = row.updated_at;
           pulled++;
+          touched.add(module);
         } catch {}
       } else if (metaTime > cloudTime + 1000) {
         try {
@@ -136,6 +138,7 @@ export async function syncAuxFromSupabase(
           await pushAuxSnapshot(module, localData);
           meta[module] = new Date().toISOString();
           pushed++;
+          touched.add(module);
         } catch {}
       }
     }
@@ -148,12 +151,19 @@ export async function syncAuxFromSupabase(
         await pushAuxSnapshot(m, JSON.parse(localRaw));
         meta[m] = new Date().toISOString();
         pushed++;
+        touched.add(m);
       } catch {}
     }
 
     writeMeta(meta);
-    if (pulled || pushed) {
-      window.dispatchEvent(new Event("storage"));
+    if (touched.size > 0) {
+      for (const m of touched) {
+        try {
+          window.dispatchEvent(new StorageEvent("storage", { key: auxLocalKey(m) }));
+        } catch {
+          window.dispatchEvent(new Event("storage"));
+        }
+      }
     }
 
     return {

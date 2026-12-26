@@ -269,9 +269,9 @@ export default function WorkPackages() {
                             >
                               {alertSummary.worst_severity === "CRITICAL" ? "🔴" : alertSummary.worst_severity === "HIGH" ? "🟠" : "🟡"}{" "}
                               {alertSummary.count} alert{alertSummary.count === 1 ? "" : "s"}
-                              {alertSummary.permits > 0 && alertSummary.blockages > 0 && ` (${alertSummary.permits} permit, ${alertSummary.blockages} blockage)`}
-                              {alertSummary.permits > 0 && alertSummary.blockages === 0 && ` (${alertSummary.permits} permit)`}
-                              {alertSummary.blockages > 0 && alertSummary.permits === 0 && ` (${alertSummary.blockages} blockage)`}
+                              {alertSummary.permits > 0 && alertSummary.blockages > 0 && ` (${alertSummary.permits} permit${alertSummary.permits === 1 ? "" : "s"}, ${alertSummary.blockages} blockage${alertSummary.blockages === 1 ? "" : "s"})`}
+                {alertSummary.permits > 0 && alertSummary.blockages === 0 && ` (${alertSummary.permits} permit${alertSummary.permits === 1 ? "" : "s"})`}
+                {alertSummary.blockages > 0 && alertSummary.permits === 0 && ` (${alertSummary.blockages} blockage${alertSummary.blockages === 1 ? "" : "s"})`}
                             </div>
                           )}
                           {w.notes && <div className="text-[11px] text-neutral-500 mt-1">Notes: {w.notes}</div>}

@@ -160,7 +160,6 @@ export default function CommandCenter() {
   // KPI values
   const homesPassed = store.thp ? store.thp.completed_thp : null;
   const sectorTarget = wsCfg.sectorTargetThp || wsCfg.projectTargetThp || 700;
-  const targetThp = store.thp?.target_thp ?? sectorTarget;
   const teamsCount = wsCfg.teams.length;
 
   const progress24h = summariseProgress24h(dpEntries, wps);

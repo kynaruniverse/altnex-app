@@ -502,16 +502,28 @@ export function generateAlerts(
 
 /* ---------- Sample data for testing ---------- */
 
+// Relative dates so Load Sample always shows the same demo states
+// (CRITICAL / HIGH / MEDIUM / LOW) regardless of when it is loaded.
+function sampleDatePlusDays(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function sampleIsoPlusDays(days: number): string {
+  return new Date(Date.now() + days * 86400000).toISOString();
+}
+
 export const SAMPLE_PERMITS_CSV = `Permit Reference Number,USRN,Highway Authority,Street Name,Road Category,Traffic Management Type,Proposed Start Date,Proposed End Date,Work Status,Eastings,Northings,A55 Reference
-TSR-2026-001,8401426,Cambridgeshire County Council,High Street,2,Multi-Way Signals,2026-12-10,2026-12-18,In Progress,545200,258300,A55-CB1-8401
-TSR-2026-002,8401427,Cambridgeshire County Council,Mill Road,2,Road Closure,2026-12-12,2026-12-16,In Progress,545350,258420,A55-CB1-8402
-TSR-2026-003,8401428,Cambridgeshire County Council,Station Road,3,Give and Take,2026-12-14,2026-12-30,In Progress,545500,258600,
-TSR-2026-004,8401429,Cambridgeshire County Council,Park Lane,1,Two-Way Signals,2026-12-15,2026-12-19,In Progress,545100,258150,A55-CB1-8404`;
+TSR-2026-001,8401426,Cambridgeshire County Council,High Street,2,Multi-Way Signals,${sampleDatePlusDays(-10)},${sampleDatePlusDays(-3)},In Progress,545200,258300,A55-CB1-8401
+TSR-2026-002,8401427,Cambridgeshire County Council,Mill Road,2,Road Closure,${sampleDatePlusDays(-2)},${sampleDatePlusDays(5)},In Progress,545350,258420,A55-CB1-8402
+TSR-2026-003,8401428,Cambridgeshire County Council,Station Road,3,Give and Take,${sampleDatePlusDays(-5)},${sampleDatePlusDays(10)},In Progress,545500,258600,
+TSR-2026-004,8401429,Cambridgeshire County Council,Park Lane,1,Two-Way Signals,${sampleDatePlusDays(-7)},${sampleDatePlusDays(0)},In Progress,545100,258150,A55-CB1-8404`;
 
 export const SAMPLE_BLOCKAGES_CSV = `Blockage Reference,Eastings,Northings,USRN,Reported Date,Repair Completed,Status,Notes
-A55-CB1-8401,545205,258305,8401426,2026-12-10,2026-12-14,REPAIRED,Duct cleared - awaiting A55b submission
-A55-CB1-8402,545352,258422,8401427,2026-12-12,,IN_PROGRESS,Crew on site
-A55-CB1-8404,545105,258155,8401429,2026-12-15,,REPORTED,Initial survey`;
+A55-CB1-8401,545205,258305,8401426,${sampleDatePlusDays(-10)},${sampleDatePlusDays(-6)},REPAIRED,Duct cleared - awaiting A55b submission
+A55-CB1-8402,545352,258422,8401427,${sampleDatePlusDays(-2)},,IN_PROGRESS,Crew on site
+A55-CB1-8404,545105,258155,8401429,${sampleDatePlusDays(-3)},,REPORTED,Initial survey`;
 
 export function normalizePermitFromApi(raw: Record<string, unknown>): Permit {
   const rcVal = raw.road_category;
@@ -833,7 +845,7 @@ export const SAMPLE_A55_REPORTS: A55Report[] = [
   {
     id: "a55-sample-1",
     reference: "A55-CB1-8401",
-    date: "2026-12-11",
+    date: sampleDatePlusDays(-10),
     status: "Submitted",
     blockage_ref: "A55-CB1-8401",
     permit_ref: "TSR-2026-001",
@@ -877,13 +889,13 @@ export const SAMPLE_A55_REPORTS: A55Report[] = [
         { id: "duct_one_a55_per_section", status: "Pass" },
       ],
     },
-    created_at: "2026-12-11T09:00:00.000Z",
-    last_updated: "2026-12-11T09:00:00.000Z",
+    created_at: sampleIsoPlusDays(-10),
+    last_updated: sampleIsoPlusDays(-10),
   },
   {
     id: "a55-sample-2",
     reference: "A55-CB1-8402",
-    date: "2026-12-13",
+    date: sampleDatePlusDays(-8),
     status: "Draft",
     blockage_ref: "A55-CB1-8402",
     permit_ref: "TSR-2026-002",
@@ -926,8 +938,8 @@ export const SAMPLE_A55_REPORTS: A55Report[] = [
         { id: "duct_one_a55_per_section", status: "Not started" },
       ],
     },
-    created_at: "2026-12-13T10:30:00.000Z",
-    last_updated: "2026-12-13T10:30:00.000Z",
+    created_at: sampleIsoPlusDays(-8),
+    last_updated: sampleIsoPlusDays(-8),
   },
 ];
 

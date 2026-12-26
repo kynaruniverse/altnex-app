@@ -70,9 +70,9 @@ Optional. All integrations are BYOK (bring-your-own-key) in Settings, but for th
 
 ## Tests
 
-- 218 unit tests (24 files, Vitest)
+- 223 unit tests (25 files, Vitest)
 - 8 E2E tests (Playwright)
-- Total 226 automated tests on every push to main
+- Total 231 automated tests on every push to main
 
 ## Docs
 
