@@ -312,8 +312,8 @@ export default function A55ReportTab({ reports, onChange, blockages, permits }: 
         <h2 className="font-semibold">A55 Traffic Management Stoppage Form</h2>
         <p className="text-xs text-neutral-500">
           A55 is the blockage report. All blockages must be rodded from both ways. One A55 per duct section.
-          A55b post-repair evidence comes in a later pass.
-        </p>
+          A55b post-repair evidence (Circet criteria) lives on each report below. AfP gate unlocks on PASS.
+</p>
         <div className="flex flex-wrap gap-3 text-xs">
           <span className="text-neutral-300">Total: {summary.total}</span>
           <span className="text-neutral-400">Draft: {summary.draft}</span>

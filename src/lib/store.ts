@@ -1,4 +1,6 @@
 import type { A55Report } from "@/types";
+import type { A55bItemUpdate } from "./streetManager";
+import { mergeA55bItemUpdate } from "./streetManager";
 import { pushSnapshot, fetchSnapshots, pushSnapshotHistory } from "./supabaseSync";
 import { syncAuxFromSupabase } from "./auxSync";
 import { getWorkspaceId } from "./settings";
@@ -247,4 +249,27 @@ export async function syncStoreFromSupabase(): Promise<{ ok: boolean; message: s
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }
+}
+
+export function updateA55bItem(
+  reportId: string,
+  itemId: string,
+  updates: A55bItemUpdate
+): { ok: boolean; message: string } {
+  if (typeof window === "undefined") return { ok: false, message: "Browser only" };
+  const permits = loadStore().permits;
+  if (!permits) return { ok: false, message: "No permits snapshot" };
+  if (!permits.a55_reports || permits.a55_reports.length === 0) {
+    return { ok: false, message: "No A55 reports" };
+  }
+
+  const merged = mergeA55bItemUpdate(permits.a55_reports, reportId, itemId, updates);
+  if (!merged.found) return { ok: false, message: "Report or item not found" };
+
+  savePermitsSnapshot({
+    ...permits,
+    a55_reports: merged.updated,
+    last_updated: new Date().toISOString(),
+  });
+  return { ok: true, message: "Updated" };
 }

@@ -930,3 +930,56 @@ export const SAMPLE_A55_REPORTS: A55Report[] = [
     last_updated: "2026-12-13T10:30:00.000Z",
   },
 ];
+
+/* ---------- A55b item update merge (pure, testable) ---------- */
+
+export interface A55bItemUpdate {
+  status?: A55bItemStatus;
+  evidence_ref?: string;
+  evidence_timestamp?: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+export interface MergeA55bResult {
+  updated: A55Report[];
+  found: boolean;
+  updatedReport?: A55Report;
+}
+
+export function mergeA55bItemUpdate(
+  reports: A55Report[],
+  reportId: string,
+  itemId: string,
+  updates: A55bItemUpdate
+): MergeA55bResult {
+  let found = false;
+  let updatedReport: A55Report | undefined;
+
+  const updated = reports.map((r) => {
+    if (r.id !== reportId) return r;
+    if (!r.a55b_evidence) return r;
+
+    const items = r.a55b_evidence.items.map((i) => {
+      if (i.id !== itemId) return i;
+      found = true;
+      const next: A55bEvidenceItem = { ...i };
+      if ("status" in updates && updates.status !== undefined) next.status = updates.status;
+      if ("evidence_ref" in updates) next.evidence_ref = updates.evidence_ref;
+      if ("evidence_timestamp" in updates) next.evidence_timestamp = updates.evidence_timestamp;
+      if ("latitude" in updates) next.latitude = updates.latitude;
+      if ("longitude" in updates) next.longitude = updates.longitude;
+      return next;
+    });
+
+    const nextReport: A55Report = {
+      ...r,
+      a55b_evidence: { items },
+      last_updated: new Date().toISOString(),
+    };
+    updatedReport = nextReport;
+    return nextReport;
+  });
+
+  return { updated, found, updatedReport };
+}

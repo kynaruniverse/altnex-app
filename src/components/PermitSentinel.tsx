@@ -48,10 +48,18 @@ export default function PermitSentinel() {
   }, []);
 
   useEffect(() => {
-    const snap = loadStore().permits;
-    if (snap?.a55_reports?.length) {
-      setA55Reports(snap.a55_reports.map(cloneA55Report));
-    }
+    const reload = () => {
+      const snap = loadStore().permits;
+      if (snap?.a55_reports?.length) {
+        setA55Reports(snap.a55_reports.map(cloneA55Report));
+      }
+    };
+    reload();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key?.includes(".permits.v1")) reload();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
   const permitRef = useRef<HTMLInputElement>(null);
   const blockageRef = useRef<HTMLInputElement>(null);

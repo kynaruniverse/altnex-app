@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import exifr from "exifr";
 import PageIntro from "./PageIntro";
+import FieldA55bView from "./FieldA55bView";
 import {
   WorkPackage,
   DailyProgress,
@@ -44,6 +45,7 @@ function crewPrefKey(): string {
 }
 
 export default function FieldView() {
+  const [mode, setMode] = useState<"progress" | "a55b">("progress");
   const [wps, setWps] = useState<WorkPackage[]>([]);
   const [dp, setDp] = useState<DailyProgress[]>([]);
   const [crews, setCrews] = useState<string[]>([]);
@@ -219,9 +221,36 @@ export default function FieldView() {
 
       <div>
         <h1 className="text-2xl font-bold">Field View</h1>
-        <p className="text-sm text-neutral-400 mt-1">Assigned work packages and daily progress from the field.</p>
+        <p className="text-sm text-neutral-400 mt-1">Assigned work packages, daily progress and A55b evidence from the field.</p>
       </div>
 
+      <div className="flex gap-1 border-b border-neutral-800">
+        <button
+          onClick={() => setMode("progress")}
+          className={`px-4 py-2 text-sm whitespace-nowrap rounded-t ${
+            mode === "progress"
+              ? "bg-neutral-900 text-gold border-b-2 border-gold"
+              : "text-neutral-400 hover:text-neutral-200"
+          }`}
+        >
+        Daily Progress
+        </button>
+        <button
+          onClick={() => setMode("a55b")}
+          className={`px-4 py-2 text-sm whitespace-nowrap rounded-t ${
+            mode === "a55b"
+              ? "bg-neutral-900 text-gold border-b-2 border-gold"
+              : "text-neutral-400 hover:text-neutral-200"
+          }`}
+        >
+          A55b Evidence
+        </button>
+      </div>
+
+      {mode === "a55b" && <FieldA55bView />}
+
+      {mode === "progress" && (
+        <>
       <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 space-y-3">
         <div>
           <label className="text-xs text-neutral-400 block mb-1">Crew</label>
@@ -429,6 +458,8 @@ export default function FieldView() {
           </div>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 }
