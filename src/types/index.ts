@@ -239,6 +239,22 @@ export interface A55ReportLengths {
   l3: A55ReportDistances;
 }
 
+export type A55bBlockageType = "duct" | "pole";
+export type A55bItemStatus = "Not started" | "In progress" | "Pass" | "Fail";
+
+export interface A55bEvidenceItem {
+  id: string;
+  status: A55bItemStatus;
+  evidence_ref?: string;
+  evidence_timestamp?: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+export interface A55bEvidence {
+  items: A55bEvidenceItem[];
+}
+
 export interface A55Report {
   id: string;
   reference: string;
@@ -270,6 +286,8 @@ export interface A55Report {
   lengths: A55ReportLengths;
   comments: string;
   rodded_both_ways: boolean;
+  blockage_type?: A55bBlockageType;
+  a55b_evidence?: A55bEvidence;
   created_at: string;
   last_updated: string;
 }

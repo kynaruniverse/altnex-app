@@ -574,7 +574,8 @@ export default function OtdrAuditor() {
                 )}
                 {p.result.gps_pass && (
                   <div className="mt-2 space-y-1">
-                    <div className="text-neutral-500 text-[10px] uppercase tracking-wide">A55b Evidence Checklist</div>
+                    <div className="text-neutral-500 text-[10px] uppercase tracking-wide">Photo evidence checklist</div>
+                    <div className="text-neutral-500 text-[10px] mb-1">Full A55b evidence (Circet criteria) is on the A55 &amp; A55b tab in Permit Sentinel.</div>
                     {(Object.keys(PHOTO_CHECKLIST_LABELS) as Array<keyof PhotoChecklist>).map((ck) => (
                       <label key={ck} className="flex items-center gap-2 text-neutral-300 cursor-pointer">
                         <input

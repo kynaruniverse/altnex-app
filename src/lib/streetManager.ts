@@ -2,6 +2,7 @@ import {
   Permit, A55Blockage, PermitRisk, BlockageRisk, SentinelAlert, RiskLevel,
   Section74Charge, FpnFine, NonComplianceRecord,
   A55Report, A55ReportStatus, A55TrafficControl, A55PrivateProperty, A55DuctType, A55BoreFull,
+  A55bBlockageType, A55bItemStatus, A55bEvidenceItem,
 } from "@/types";
 import { addWorkingDays, workingDaysBetween, calendarDaysBetween, parseDateOnly, todayDateOnly } from "./workingDays";
 
@@ -15,6 +16,50 @@ export const A55_TRAFFIC_CONTROLS: A55TrafficControl[] = ["None", "Survey Requir
 export const A55_PRIVATE_PROPERTY: A55PrivateProperty[] = ["No", "Yes", "Don't Know"];
 export const A55_DUCT_TYPES: A55DuctType[] = ["PVC", "Steel", "Other"];
 export const A55_BORE_FULL: A55BoreFull[] = ["0-50", "51-75", "76-90", "91-100"];
+
+export interface A55bCircetItem {
+  id: string;
+  label: string;
+  mandatory: boolean;
+}
+
+/* Circet-JWNS A55 Criteria (PPTX):
+   Duct blockage evidence:
+     1. 2x closed chamber with surroundings
+     2. 2x open chamber with 25mm rod into sprayed bore
+     3. X spray mark photo (cross not bigger than A55 paper, temporary marking paint)
+     4. A55 sheet with grid ref and address
+     5. If double blockage, both spray marks included
+     6. Rodded both ends mandatory
+     7. One A55 per duct section confirmed
+   Pole blockage evidence:
+     1. Full pole photo with DP number
+     2. Spray at base of pole
+     3. X spray mark photo
+     4. Closed chamber
+     5. Open chamber with 25mm rod
+     6. DIG with rod at base (if applicable)
+     7. Rodded both ends mandatory
+*/
+export const A55B_CIRCET_DUCT_ITEMS: A55bCircetItem[] = [
+  { id: "duct_closed_chamber", label: "2x closed chamber with surroundings", mandatory: true },
+  { id: "duct_open_chamber_rod", label: "2x open chamber with 25mm rod into sprayed bore", mandatory: true },
+  { id: "duct_x_spray", label: "X spray mark photo (cross not bigger than A55 paper, temporary marking paint)", mandatory: true },
+  { id: "duct_a55_sheet", label: "A55 sheet with grid ref and address", mandatory: true },
+  { id: "duct_double_blockage", label: "If double blockage, both spray marks included", mandatory: false },
+  { id: "duct_rodded_both_ends", label: "Rodded both ends (mandatory)", mandatory: true },
+  { id: "duct_one_a55_per_section", label: "One A55 per duct section confirmed", mandatory: true },
+];
+
+export const A55B_CIRCET_POLE_ITEMS: A55bCircetItem[] = [
+  { id: "pole_full_dp", label: "Full pole photo with DP number", mandatory: true },
+  { id: "pole_base_spray", label: "Spray at base of pole", mandatory: true },
+  { id: "pole_x_spray", label: "X spray mark photo", mandatory: true },
+  { id: "pole_closed_chamber", label: "Closed chamber", mandatory: true },
+  { id: "pole_open_chamber_rod", label: "Open chamber with 25mm rod", mandatory: true },
+  { id: "pole_dig_with_rod", label: "DIG with rod at base (if applicable)", mandatory: false },
+  { id: "pole_rodded_both_ends", label: "Rodded both ends (mandatory)", mandatory: true },
+];
 
 /* ---------- CSV parsing ---------- */
 
@@ -677,6 +722,8 @@ export function emptyA55Report(): A55Report {
     },
     comments: "",
     rodded_both_ways: false,
+    blockage_type: undefined,
+    a55b_evidence: undefined,
     created_at: now,
     last_updated: now,
   };
@@ -689,6 +736,9 @@ export function cloneA55Report(r: A55Report): A55Report {
     l3: { soft_m: 0, footway_m: 0, carriageway_m: 0 },
   };
   const wr = r.work_required ?? { desilt: false, blockage: true, surface: false, traffic_management: false };
+  const ev = r.a55b_evidence
+    ? { items: r.a55b_evidence.items.map((i) => ({ ...i })) }
+    : undefined;
   return {
     ...r,
     work_required: { ...wr },
@@ -697,6 +747,7 @@ export function cloneA55Report(r: A55Report): A55Report {
       l2: { ...l.l2 },
       l3: { ...l.l3 },
     },
+    a55b_evidence: ev,
   };
 }
 
@@ -721,6 +772,61 @@ export function summariseA55Reports(reports: A55Report[]): { total: number; draf
     else counts.draft++;
   }
   return counts;
+}
+
+export function setA55bBlockageType(r: A55Report, type: A55bBlockageType): A55Report {
+  const circet = type === "duct" ? A55B_CIRCET_DUCT_ITEMS : A55B_CIRCET_POLE_ITEMS;
+  const existing = r.a55b_evidence?.items ?? [];
+  const byId = new Map(existing.map((i) => [i.id, i] as const));
+  const items: A55bEvidenceItem[] = circet.map((c) => {
+    const found = byId.get(c.id);
+    if (found) return found;
+    return { id: c.id, status: "Not started" as A55bItemStatus };
+  });
+  return { ...r, blockage_type: type, a55b_evidence: { items } };
+}
+
+export function ensureA55bItems(r: A55Report): A55Report {
+  if (!r.blockage_type) return r;
+  return setA55bBlockageType(r, r.blockage_type);
+}
+
+export function evaluateA55bVerdict(r: A55Report): "PASS" | "PENDING" | "FAIL" | "N/A" {
+  if (!r.blockage_type) return "N/A";
+  const items = r.a55b_evidence?.items ?? [];
+  if (items.length === 0) return "N/A";
+  if (items.some((i) => i.status === "Fail")) return "FAIL";
+  const circet = r.blockage_type === "duct" ? A55B_CIRCET_DUCT_ITEMS : A55B_CIRCET_POLE_ITEMS;
+  const allMandatoryPass = circet
+    .filter((c) => c.mandatory)
+    .every((c) => items.find((i) => i.id === c.id)?.status === "Pass");
+  if (allMandatoryPass) return "PASS";
+  return "PENDING";
+}
+
+export interface A55bDeadlineResult {
+  deadline?: string;
+  working_days_to_deadline?: number;
+  status: "NOT_DUE" | "DUE_SOON" | "OVERDUE" | "N/A";
+}
+
+export function computeA55bDeadline(
+  r: A55Report,
+  blockages: A55Blockage[],
+  today: Date = new Date()
+): A55bDeadlineResult {
+  if (!r.blockage_ref) return { status: "N/A" };
+  const blockage = blockages.find((b) => b.blockage_ref === r.blockage_ref);
+  if (!blockage || !blockage.repair_completed_date) return { status: "N/A" };
+  const repairDate = parseDateOnly(blockage.repair_completed_date);
+  const deadline = addWorkingDays(repairDate, A55B_WORKING_DAYS);
+  const deadlineStr = `${deadline.getFullYear()}-${String(deadline.getMonth() + 1).padStart(2, "0")}-${String(deadline.getDate()).padStart(2, "0")}`;
+  const todayD = todayDateOnly(today);
+  const wdToDeadline = workingDaysBetween(todayD, deadline);
+  let status: A55bDeadlineResult["status"] = "NOT_DUE";
+  if (wdToDeadline < 0) status = "OVERDUE";
+  else if (wdToDeadline <= 2) status = "DUE_SOON";
+  return { deadline: deadlineStr, working_days_to_deadline: wdToDeadline, status };
 }
 
 export const SAMPLE_A55_REPORTS: A55Report[] = [
@@ -759,6 +865,18 @@ export const SAMPLE_A55_REPORTS: A55Report[] = [
     },
     comments: "Two spans tree surgery required from DP4 (WP4) to WP5. Bangers Road South.",
     rodded_both_ways: true,
+    blockage_type: "duct",
+    a55b_evidence: {
+      items: [
+        { id: "duct_closed_chamber", status: "Pass", evidence_ref: "chamber_closed_01.jpg" },
+        { id: "duct_open_chamber_rod", status: "Pass", evidence_ref: "chamber_open_01.jpg" },
+        { id: "duct_x_spray", status: "Pass", evidence_ref: "spray_x_01.jpg" },
+        { id: "duct_a55_sheet", status: "Pass", evidence_ref: "a55_sheet.pdf" },
+        { id: "duct_double_blockage", status: "Not started" },
+        { id: "duct_rodded_both_ends", status: "Pass" },
+        { id: "duct_one_a55_per_section", status: "Pass" },
+      ],
+    },
     created_at: "2026-12-11T09:00:00.000Z",
     last_updated: "2026-12-11T09:00:00.000Z",
   },
@@ -796,6 +914,18 @@ export const SAMPLE_A55_REPORTS: A55Report[] = [
     },
     comments: "Awaiting rod both ends.",
     rodded_both_ways: false,
+    blockage_type: "duct",
+    a55b_evidence: {
+      items: [
+        { id: "duct_closed_chamber", status: "In progress" },
+        { id: "duct_open_chamber_rod", status: "Not started" },
+        { id: "duct_x_spray", status: "Not started" },
+        { id: "duct_a55_sheet", status: "Not started" },
+        { id: "duct_double_blockage", status: "Not started" },
+        { id: "duct_rodded_both_ends", status: "Not started" },
+        { id: "duct_one_a55_per_section", status: "Not started" },
+      ],
+    },
     created_at: "2026-12-13T10:30:00.000Z",
     last_updated: "2026-12-13T10:30:00.000Z",
   },

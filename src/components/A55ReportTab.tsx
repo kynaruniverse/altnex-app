@@ -20,7 +20,9 @@ import {
   cloneA55Report,
   validateA55Report,
   summariseA55Reports,
+  evaluateA55bVerdict,
 } from "@/lib/streetManager";
+import A55bEvidenceSection from "./A55bEvidenceSection";
 
 interface Props {
   reports: A55Report[];
@@ -356,11 +358,27 @@ export default function A55ReportTab({ reports, onChange, blockages, permits }: 
             {r.work_required.traffic_management && <span className="bg-neutral-800 border border-neutral-700 rounded px-1.5 py-0.5">Traffic Mgmt</span>}
             {r.rodded_both_ways && <span className="bg-green-950 border border-green-800 text-green-300 rounded px-1.5 py-0.5">Rodded both ways</span>}
             {!r.rodded_both_ways && <span className="bg-amber-950 border border-amber-800 text-amber-300 rounded px-1.5 py-0.5">Not rodded both ways</span>}
+            {(() => {
+              const v = evaluateA55bVerdict(r);
+              if (v === "N/A") {
+                return <span className="bg-neutral-800 border border-neutral-700 text-neutral-400 rounded px-1.5 py-0.5">A55b not started</span>;
+              }
+              const cls =
+                v === "PASS" ? "bg-green-950 border border-green-800 text-green-300"
+                : v === "FAIL" ? "bg-red-950 border border-red-800 text-red-300"
+                : "bg-amber-950 border border-amber-800 text-amber-300";
+              return <span className={`rounded px-1.5 py-0.5 ${cls}`}>A55b {v}</span>;
+            })()}
           </div>
           <div className="text-[11px] text-neutral-500">
             Engineer: {r.engineer || "-"}{r.os_ref ? ` · O/S ${r.os_ref}` : ""}{r.ee_section_length_m ? ` · ${r.ee_section_length_m}m` : ""}
           </div>
           {r.comments && <div className="text-[11px] text-neutral-400">Notes: {r.comments}</div>}
+          <A55bEvidenceSection
+            report={r}
+            blockages={blockages}
+            onUpdate={(updated) => onChange(reports.map((x) => (x.id === updated.id ? updated : x)))}
+          />
           <div className="flex gap-2 pt-1">
             <button onClick={() => startEdit(r)} className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 px-3 py-1 rounded text-xs">
               Edit
