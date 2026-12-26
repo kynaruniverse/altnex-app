@@ -135,3 +135,96 @@ export function clearMapData() {
     window.dispatchEvent(new Event("storage"));
   } catch {}
 }
+
+/* ---------- Survey & Planning summary from MapData ---------- */
+
+export interface SurveyPlanningSummary {
+  hasData: boolean;
+  survey_total: number;
+  wayleave_total: number;
+  pia_total: number;
+  utility_risks: number;
+  by_layer: Array<{ layer: string; kind: string; count: number }>;
+}
+
+export function summariseSurveyPlanning(mapData: MapData): SurveyPlanningSummary {
+  let survey_points = 0;
+  let survey_lines = 0;
+  let survey_polygons = 0;
+  let wayleave_points = 0;
+  let wayleave_lines = 0;
+  let wayleave_polygons = 0;
+  let pia_points = 0;
+  let pia_lines = 0;
+  let pia_polygons = 0;
+  let utility_risks = 0;
+
+  const layerCount = new Map<string, { kind: string; count: number }>();
+
+  function bump(layer: string, kind: string) {
+    const key = `${layer}|${kind}`;
+    const existing = layerCount.get(key);
+    if (existing) existing.count++;
+    else layerCount.set(key, { kind, count: 1 });
+  }
+
+  for (const p of mapData.points) {
+    if (p.kind === "survey") {
+      survey_points++;
+      bump(p.layer, "survey");
+      if (p.layer === "UTILITIES_RISKS") utility_risks++;
+    } else if (p.kind === "wayleave") {
+      wayleave_points++;
+      bump(p.layer, "wayleave");
+    } else if (p.kind === "pia") {
+      pia_points++;
+      bump(p.layer, "pia");
+    }
+  }
+
+  for (const l of mapData.lines) {
+    if (l.kind === "survey") {
+      survey_lines++;
+      bump(l.layer, "survey");
+    } else if (l.kind === "wayleave") {
+      wayleave_lines++;
+      bump(l.layer, "wayleave");
+    } else if (l.kind === "pia") {
+      pia_lines++;
+      bump(l.layer, "pia");
+    }
+  }
+
+  for (const poly of mapData.polygons) {
+    if (poly.kind === "survey") {
+      survey_polygons++;
+      bump(poly.layer, "survey");
+    } else if (poly.kind === "wayleave") {
+      wayleave_polygons++;
+      bump(poly.layer, "wayleave");
+    } else if (poly.kind === "pia") {
+      pia_polygons++;
+      bump(poly.layer, "pia");
+    }
+  }
+
+  const by_layer = Array.from(layerCount.entries())
+    .map(([k, v]) => {
+      const layer = k.split("|")[0];
+      return { layer, kind: v.kind, count: v.count };
+    })
+    .sort((a, b) => b.count - a.count);
+
+  const survey_total = survey_points + survey_lines + survey_polygons;
+  const wayleave_total = wayleave_points + wayleave_lines + wayleave_polygons;
+  const pia_total = pia_points + pia_lines + pia_polygons;
+
+  return {
+    hasData: survey_total + wayleave_total + pia_total > 0,
+    survey_total,
+    wayleave_total,
+    pia_total,
+    utility_risks,
+    by_layer,
+  };
+}

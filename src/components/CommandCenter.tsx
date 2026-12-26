@@ -56,6 +56,7 @@ import {
 } from "@/lib/workPackages";
 import BriefingCard from "./BriefingCard";
 import CopilotChat from "./CopilotChat";
+import SurveyPlanningCard from "./SurveyPlanningCard";
 
 const MapPanel = dynamic(() => import("./MapPanel"), { ssr: false });
 
@@ -435,6 +436,8 @@ export default function CommandCenter() {
                 </div>
                 <MapPanel heightClass="h-72" />
               </div>
+
+              <SurveyPlanningCard />
 
               <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
                 <div className="flex justify-between items-center mb-3">
