@@ -160,7 +160,7 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
   const lastFitRef = useRef<string>("");
 
   useEffect(() => {
-    function load() {
+    function loadAll() {
       try {
         setPremises(((loadStore().thp?.premises ?? []) as ThpPremise[]).slice(0, 2000));
       } catch {
@@ -168,9 +168,18 @@ export default function MapPanel({ heightClass = "h-72" }: { heightClass?: strin
       }
       setMapData(loadMapData());
     }
-    load();
+    loadAll();
     const onStorage = (e: StorageEvent) => {
-      if (!e.key || e.key.startsWith("altnex.")) load();
+      if (!e.key) return;
+      if (e.key.includes(".map.")) {
+        setMapData(loadMapData());
+      } else if (e.key.includes(".thp.")) {
+        try {
+          setPremises(((loadStore().thp?.premises ?? []) as ThpPremise[]).slice(0, 2000));
+        } catch {
+          setPremises([]);
+        }
+      }
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);

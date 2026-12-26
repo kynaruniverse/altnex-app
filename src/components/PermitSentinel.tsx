@@ -14,6 +14,7 @@ import {
   SAMPLE_A55_REPORTS, cloneA55Report,
 } from "@/lib/streetManager";
 import { loadSettings } from "@/lib/settings";
+import { paginate } from "@/lib/pagination";
 import PageIntro from "./PageIntro";
 import A55ReportTab from "./A55ReportTab";
 import { savePermitsSnapshot, loadStore } from "@/lib/store";
@@ -41,10 +42,21 @@ export default function PermitSentinel() {
   const [smError, setSmError] = useState("");
   const [smMessage, setSmMessage] = useState("");
   const [hasSmKey, setHasSmKey] = useState(false);
+  const [permitsPage, setPermitsPage] = useState(1);
+  const [permitsPageSize, setPermitsPageSize] = useState(25);
 
   useEffect(() => {
-    const s = loadSettings();
-    setHasSmKey(Boolean(s.streetManagerKey.trim()));
+    const check = () => {
+      const s = loadSettings();
+      setHasSmKey(Boolean(s.streetManagerKey.trim()));
+    };
+    check();
+    window.addEventListener("focus", check);
+    window.addEventListener("storage", check);
+    return () => {
+      window.removeEventListener("focus", check);
+      window.removeEventListener("storage", check);
+    };
   }, []);
 
   useEffect(() => {
@@ -154,6 +166,12 @@ export default function PermitSentinel() {
     });
     return filterRisk === "ALL" ? sorted : sorted.filter((r) => r.risk_level === filterRisk);
   }, [permitRisks, filterRisk, hideClosed, search]);
+
+  useEffect(() => {
+    setPermitsPage(1);
+  }, [filterRisk, hideClosed, search]);
+
+  const permitsPaged = paginate(filteredRisks, permitsPage, permitsPageSize);
 
   useEffect(() => {
     if (
@@ -579,7 +597,7 @@ export default function PermitSentinel() {
                 </tr>
               </thead>
               <tbody>
-                {filteredRisks.map((pr) => {
+                {permitsPaged.items.map((pr) => {
                   const effectiveEnd = pr.permit.reasonable_period_end_date || pr.permit.proposed_end_date;
                   const showProposed = Boolean(
                     pr.permit.reasonable_period_end_date &&
@@ -611,6 +629,58 @@ export default function PermitSentinel() {
               </tbody>
             </table>
           </div>
+          {permitsPaged.totalItems > permitsPageSize && (
+            <div className="flex flex-wrap justify-between items-center gap-2 pt-3 text-xs text-neutral-400">
+              <div>
+                Showing {permitsPaged.startIndex + 1}-{permitsPaged.endIndex} of {permitsPaged.totalItems}
+              </div>
+              <div className="flex gap-1 items-center">
+                <button
+                  onClick={() => setPermitsPage(1)}
+                  disabled={permitsPaged.page === 1}
+                  className="bg-neutral-800 hover:bg-neutral-700 disabled:opacity-40 px-2 py-1 rounded"
+                >
+                  «
+                </button>
+                <button
+                  onClick={() => setPermitsPage((p) => Math.max(1, p - 1))}
+                  disabled={permitsPaged.page === 1}
+                  className="bg-neutral-800 hover:bg-neutral-700 disabled:opacity-40 px-2 py-1 rounded"
+                >
+                  Prev
+                </button>
+                <span className="px-2">
+                  Page {permitsPaged.page} / {permitsPaged.totalPages}
+                </span>
+                <button
+                  onClick={() => setPermitsPage((p) => Math.min(permitsPaged.totalPages, p + 1))}
+                  disabled={permitsPaged.page === permitsPaged.totalPages}
+                  className="bg-neutral-800 hover:bg-neutral-700 disabled:opacity-40 px-2 py-1 rounded"
+                >
+                  Next
+                </button>
+                <button
+                  onClick={() => setPermitsPage(permitsPaged.totalPages)}
+                  disabled={permitsPaged.page === permitsPaged.totalPages}
+                  className="bg-neutral-800 hover:bg-neutral-700 disabled:opacity-40 px-2 py-1 rounded"
+                >
+                  »
+                </button>
+              </div>
+              <select
+                value={permitsPageSize}
+                onChange={(e) => {
+                  setPermitsPageSize(Number(e.target.value));
+                  setPermitsPage(1);
+                }}
+                className="bg-neutral-800 border border-neutral-700 rounded px-2 py-1 text-xs"
+              >
+                <option value={25}>25 per page</option>
+                <option value={50}>50 per page</option>
+                <option value={100}>100 per page</option>
+              </select>
+            </div>
+          )}
           {filteredRisks.length === 0 && (
             <div className="text-center text-neutral-500 text-sm py-6">
               {permitRisks.length === 0
