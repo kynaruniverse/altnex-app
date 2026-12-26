@@ -615,8 +615,18 @@ export default function PermitSentinel() {
                         <div className="text-[10px] text-neutral-500">prop {pr.permit.proposed_end_date}</div>
                       )}
                     </td>
-                    <td className={`py-2 text-right ${pr.days_remaining < 0 ? "text-red-400 font-bold" : pr.days_remaining <= 3 ? "text-amber-400" : ""}`}>
-                      {pr.risk_level === "IGNORE" ? "—" : pr.days_remaining}
+                    <td
+                      className={`py-2 text-right ${
+                        pr.risk_level === "IGNORE" || pr.risk_level === "CLOSED"
+                          ? "text-neutral-500"
+                          : pr.days_remaining < 0
+                          ? "text-red-400 font-bold"
+                          : pr.days_remaining <= 3
+                          ? "text-amber-400"
+                          : ""
+                      }`}
+                    >
+                      {pr.risk_level === "IGNORE" || pr.risk_level === "CLOSED" ? "-" : pr.days_remaining}
                     </td>
                     <td className="py-2 text-right text-neutral-400">£{pr.daily_charge.toLocaleString()}</td>
                     <td className={`py-2 text-right ${pr.current_exposure > 0 ? "text-red-400 font-medium" : "text-neutral-500"}`}>
