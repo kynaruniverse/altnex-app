@@ -156,7 +156,6 @@ export function summariseSurveyPlanning(mapData: MapData): SurveyPlanningSummary
   let wayleave_polygons = 0;
   let pia_points = 0;
   let pia_lines = 0;
-  let pia_polygons = 0;
   let utility_risks = 0;
 
   const layerCount = new Map<string, { kind: string; count: number }>();
@@ -202,9 +201,6 @@ export function summariseSurveyPlanning(mapData: MapData): SurveyPlanningSummary
     } else if (poly.kind === "wayleave") {
       wayleave_polygons++;
       bump(poly.layer, "wayleave");
-    } else if (poly.kind === "pia") {
-      pia_polygons++;
-      bump(poly.layer, "pia");
     }
   }
 
@@ -217,7 +213,7 @@ export function summariseSurveyPlanning(mapData: MapData): SurveyPlanningSummary
 
   const survey_total = survey_points + survey_lines + survey_polygons;
   const wayleave_total = wayleave_points + wayleave_lines + wayleave_polygons;
-  const pia_total = pia_points + pia_lines + pia_polygons;
+  const pia_total = pia_points + pia_lines;
 
   return {
     hasData: survey_total + wayleave_total + pia_total > 0,
