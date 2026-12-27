@@ -308,7 +308,7 @@ export default function A55ReportTab({ reports, onChange, blockages, permits }: 
 
   return (
     <div className="space-y-4">
-      <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 space-y-2">
+      <div className="bg-app-card border border-app-border rounded-xl p-4 sm:p-5 shadow-sm space-y-3">
         <h2 className="font-semibold">A55 Traffic Management Stoppage Form</h2>
         <p className="text-xs text-neutral-500">
           A55 is the blockage report. All blockages must be rodded from both ways. One A55 per duct section.
@@ -324,7 +324,7 @@ export default function A55ReportTab({ reports, onChange, blockages, permits }: 
 
       <div className="flex justify-between items-center">
         <h3 className="font-semibold">A55 reports ({reports.length})</h3>
-        <button onClick={startNew} className="bg-gold hover:bg-amber-400 text-neutral-950 px-3 py-1.5 rounded text-sm font-medium">
+        <button onClick={startNew} className="btn-gold-metallic px-3 py-2 rounded-lg text-sm">
           + New A55 report
         </button>
       </div>
@@ -336,7 +336,7 @@ export default function A55ReportTab({ reports, onChange, blockages, permits }: 
       )}
 
       {reports.map((r) => (
-        <div key={r.id} className="bg-neutral-900 border border-neutral-800 rounded-lg p-3 space-y-2">
+        <div key={r.id} className="bg-app-card border border-app-border rounded-xl p-4 sm:p-5 shadow-sm space-y-3">
           <div className="flex justify-between items-start gap-2">
             <div>
               <div className="font-medium text-sm">

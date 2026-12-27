@@ -32,6 +32,48 @@ test.describe("ALTNEX smoke tests", () => {
     await expect(page.locator("text=A55 Blockages (3)")).toBeVisible();
   });
 
+  test("permit sentinel: section tabs switch correctly and expose active state", async ({ page }) => {
+    await page.goto("/permit-sentinel");
+
+    const complianceTab = page.getByRole("tab", { name: /Permits & Compliance/i });
+    const a55Tab = page.getByRole("tab", { name: /A55 & A55b/i });
+
+    await expect(complianceTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tabpanel")).toBeVisible();
+
+    await a55Tab.click();
+
+    await expect(a55Tab).toHaveAttribute("aria-selected", "true");
+    await expect(complianceTab).toHaveAttribute("aria-selected", "false");
+    await expect(page.getByRole("tabpanel")).toBeVisible();
+
+    await expect(
+      page.getByRole("heading", { name: /A55 Traffic Management Stoppage Form/i })
+    ).toBeVisible();
+
+    await complianceTab.click();
+
+    await expect(complianceTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("heading", { name: /Street Manager exports/i })).toBeVisible();
+  });
+
+  test("permit sentinel: tables remain horizontally scrollable on mobile", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/permit-sentinel");
+
+    await page.getByRole("button", { name: /Load Sample/i }).click();
+
+    const table = page.locator("table").first();
+    await expect(table).toBeVisible();
+
+    const canScrollHorizontally = await table.evaluate((element) => {
+      const container = element.parentElement;
+      return container ? container.scrollWidth > container.clientWidth : false;
+    });
+
+    expect(canScrollHorizontally).toBe(true);
+  });
+  
   test("cross-module: permit data appears in Command Center", async ({ page }) => {
     await page.goto("/permit-sentinel");
     await page.getByRole("button", { name: /Load Sample/i }).click();

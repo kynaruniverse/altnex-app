@@ -376,7 +376,7 @@ export default function PermitSentinel() {
       />
 
       {/* Header */}
-      <div className="flex justify-between items-start">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold">Permit Sentinel</h1>
           <p className="text-sm text-neutral-400 mt-1">
@@ -387,7 +387,7 @@ export default function PermitSentinel() {
           <button onClick={() => setToday(new Date())} className="bg-neutral-800 hover:bg-neutral-700 px-3 py-1.5 rounded text-sm">
             Refresh
           </button>
-          <button onClick={loadSamples} className="bg-blue-600 hover:bg-blue-500 px-3 py-1.5 rounded text-sm">
+          <button onClick={loadSamples} className="btn-gold-metallic px-3 py-2 rounded-lg text-sm">
             Load Sample
           </button>
           {(permits.length > 0 || blockages.length > 0 || hasAnyCompliance) && (
@@ -399,23 +399,38 @@ export default function PermitSentinel() {
       </div>
 
       {/* Tab switcher */}
-      <div className="flex gap-1 border-b border-neutral-800 overflow-x-auto">
+      <div
+        role="tablist"
+        aria-label="Permit Sentinel sections"
+        className="flex gap-2 border-b border-neutral-800 overflow-x-auto"
+      >
         <button
+          type="button"
+          role="tab"
+          id="permit-sentinel-tab-compliance"
+          aria-selected={section === "compliance"}
+          aria-controls="permit-sentinel-panel-compliance"
           onClick={() => setSection("compliance")}
-          className={`px-4 py-2 text-sm whitespace-nowrap rounded-t ${
+          className={`px-4 py-3 text-sm whitespace-nowrap border-b-2 transition-colors ${
             section === "compliance"
-              ? "bg-neutral-900 text-gold border-b-2 border-gold"
-              : "text-neutral-400 hover:text-neutral-200"
+              ? "border-gold text-gold font-semibold bg-neutral-900/60"
+              : "border-transparent text-neutral-400 hover:text-neutral-200 hover:border-neutral-600"
           }`}
         >
           Permits &amp; Compliance
         </button>
+
         <button
+          type="button"
+          role="tab"
+          id="permit-sentinel-tab-a55"
+          aria-selected={section === "a55"}
+          aria-controls="permit-sentinel-panel-a55"
           onClick={() => setSection("a55")}
-          className={`px-4 py-2 text-sm whitespace-nowrap rounded-t ${
+          className={`px-4 py-3 text-sm whitespace-nowrap border-b-2 transition-colors ${
             section === "a55"
-              ? "bg-neutral-900 text-gold border-b-2 border-gold"
-              : "text-neutral-400 hover:text-neutral-200"
+              ? "border-gold text-gold font-semibold bg-neutral-900/60"
+              : "border-transparent text-neutral-400 hover:text-neutral-200 hover:border-neutral-600"
           }`}
         >
           A55 &amp; A55b{a55Reports.length > 0 ? ` (${a55Reports.length})` : ""}
@@ -423,10 +438,15 @@ export default function PermitSentinel() {
       </div>
 
       {section === "compliance" && (
-        <>
+        <div
+          role="tabpanel"
+          id="permit-sentinel-panel-compliance"
+          aria-labelledby="permit-sentinel-tab-compliance"
+          className="space-y-5 outline-none"
+        >
       {/* Upload */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
+        <div className="bg-app-card border border-app-border rounded-xl p-4 sm:p-5 shadow-sm">
           <div className="flex justify-between items-center mb-2 gap-2 flex-wrap">
             <h2 className="font-semibold">Street Manager exports</h2>
             {loadedParts.length > 0 && (
@@ -440,12 +460,12 @@ export default function PermitSentinel() {
                  onChange={(e) => { const f = e.target.files?.[0]; if (f) handleCsvFile(f); }} />
           <div className="flex gap-2">
             <button onClick={() => permitRef.current?.click()}
-                    className="bg-blue-600 hover:bg-blue-500 px-3 py-1.5 rounded text-sm flex-1">
+                    className="btn-gold-metallic px-3 py-2 rounded-lg text-sm flex-1">
               Upload CSV
             </button>
             {hasSmKey && (
               <button onClick={handleStreetManagerFetch} disabled={smLoading}
-                      className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 px-3 py-1.5 rounded text-sm flex-1">
+                      className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 disabled:opacity-50 px-3 py-2 rounded-lg text-sm flex-1 transition-colors">
                 {smLoading ? "Fetching..." : "Fetch from API"}
               </button>
             )}
@@ -462,7 +482,7 @@ export default function PermitSentinel() {
           )}
         </div>
 
-        <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
+        <div className="bg-app-card border border-app-border rounded-xl p-4 sm:p-5 shadow-sm">
           <div className="flex justify-between items-center mb-2">
             <h2 className="font-semibold">A55 Blockages</h2>
             {blockagesFile && <span className="text-xs text-green-400">✓ {blockages.length} loaded</span>}
@@ -473,7 +493,7 @@ export default function PermitSentinel() {
           <input ref={blockageRef} type="file" accept=".csv" className="hidden"
                  onChange={(e) => { const f = e.target.files?.[0]; if (f) handleBlockagesFile(f); }} />
           <button onClick={() => blockageRef.current?.click()}
-                  className="bg-blue-600 hover:bg-blue-500 px-3 py-1.5 rounded text-sm w-full">
+                  className="btn-gold-metallic px-3 py-2 rounded-lg text-sm w-full">
             {blockagesFile ? `Replace (${blockagesFile})` : "Upload Blockages CSV"}
           </button>
         </div>
@@ -510,7 +530,7 @@ export default function PermitSentinel() {
 
       {/* Compliance summary */}
       {hasAnyCompliance && (
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {s74Charges.length > 0 && (
             <SummaryCard
               label="Section 74 charges"
@@ -539,7 +559,7 @@ export default function PermitSentinel() {
 
       {/* Alerts */}
       {alerts.length > 0 && (
-        <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
+        <div className="bg-app-card border border-app-border rounded-xl p-4 sm:p-5 shadow-sm">
           <h2 className="font-semibold mb-3 flex items-center gap-2">
             <span>🚨</span> Alerts ({alerts.length})
           </h2>
@@ -553,37 +573,41 @@ export default function PermitSentinel() {
 
       {/* Permits table */}
       {permits.length > 0 && (
-        <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
+        <div className="bg-app-card border border-app-border rounded-xl p-4 sm:p-5 shadow-sm">
           <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
             <h2 className="font-semibold">Permits ({filteredRisks.length} / {permitRisks.length})</h2>
             <div className="flex gap-1 text-xs flex-wrap">
               {(["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW", "CLOSED"] as const).map((f) => (
                 <button key={f} onClick={() => setFilterRisk(f)}
-                        className={`px-2 py-1 rounded ${filterRisk === f ? "bg-blue-600" : "bg-neutral-800 hover:bg-neutral-700"}`}>
+                        className={`px-3 py-1.5 rounded-lg border text-[11px] font-semibold tracking-wide transition-colors ${
+                          filterRisk === f
+                            ? "bg-gold text-neutral-950 border-gold shadow-sm"
+                            : "bg-neutral-800/70 text-neutral-300 border-neutral-700 hover:border-gold/50 hover:text-white"
+                        }`}>
                   {f}
                 </button>
               ))}
             </div>
           </div>
           {filterRisk === "ALL" && (
-            <div className="flex gap-2 mb-3">
+            <div className="flex flex-col sm:flex-row gap-2 mb-4">
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search reference, street, status..."
-                className="flex-1 min-w-0 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+                className="flex-1 min-w-0 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-neutral-100 placeholder:text-neutral-500 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold/30"
               />
               <button
                 onClick={() => setHideClosed(!hideClosed)}
-                className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 px-2 py-1.5 rounded text-xs whitespace-nowrap"
+                className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 px-3 py-2.5 rounded-lg text-xs whitespace-nowrap transition-colors"
               >
                 {hideClosed ? "Show closed" : "Hide closed"}
               </button>
             </div>
           )}
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="w-full min-w-[820px] text-xs">
               <thead className="text-neutral-400 border-b border-neutral-800">
                 <tr>
                   <th className="text-left py-2">Reference</th>
@@ -705,7 +729,7 @@ export default function PermitSentinel() {
 
       {/* Section 74 charges */}
       {s74Charges.length > 0 && (
-        <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
+        <div className="bg-app-card border border-app-border rounded-xl p-4 sm:p-5 shadow-sm">
           <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
             <div>
               <h2 className="font-semibold">
@@ -737,14 +761,18 @@ export default function PermitSentinel() {
               value={s74Search}
               onChange={(e) => setS74Search(e.target.value)}
               placeholder="Search S74 ref, permit, street, status..."
-              className="flex-1 min-w-[140px] bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-xs"
+              className="flex-1 min-w-[180px] bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-neutral-100 placeholder:text-neutral-500 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold/30"
             />
-            <div className="flex gap-1 text-xs">
+            <div className="flex flex-wrap gap-1.5 text-xs">
               {(["ALL", "FINAL", "DRAFT", "OPEN"] as const).map((f) => (
                 <button
                   key={f}
                   onClick={() => setS74Filter(f)}
-                  className={`px-2 py-1 rounded ${s74Filter === f ? "bg-gold text-neutral-950 font-medium" : "bg-neutral-800 hover:bg-neutral-700"}`}
+                  className={`px-3 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors ${
+                    s74Filter === f
+                      ? "bg-gold text-neutral-950 border-gold"
+                      : "bg-neutral-800/70 text-neutral-300 border-neutral-700 hover:border-gold/50"
+                  }`}
                 >
                   {f}
                 </button>
@@ -752,7 +780,7 @@ export default function PermitSentinel() {
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="w-full min-w-[820px] text-xs">
               <thead className="text-neutral-400 border-b border-neutral-800">
                 <tr>
                   <th className="text-left py-2">Permit ref</th>
@@ -797,7 +825,7 @@ export default function PermitSentinel() {
 
       {/* FPN fines */}
       {fpnFines.length > 0 && (
-        <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
+        <div className="bg-app-card border border-app-border rounded-xl p-4 sm:p-5 shadow-sm">
           <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
             <div>
               <h2 className="font-semibold">FPN fines ({fpnFines.length})</h2>
@@ -813,7 +841,7 @@ export default function PermitSentinel() {
             Fixed Penalty Notices issued by the Highway Authority for permit breaches.
           </p>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="w-full min-w-[820px] text-xs">
               <thead className="text-neutral-400 border-b border-neutral-800">
                 <tr>
                   <th className="text-left py-2">FPN</th>
@@ -848,7 +876,7 @@ export default function PermitSentinel() {
 
       {/* Non-compliance */}
       {nonCompliance.length > 0 && (
-        <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
+        <div className="bg-app-card border border-app-border rounded-xl p-4 sm:p-5 shadow-sm">
           <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
             <div>
               <h2 className="font-semibold">Non-compliance records ({nonCompliance.length})</h2>
@@ -859,7 +887,7 @@ export default function PermitSentinel() {
             Failed inspections recorded by the Highway Authority. These may escalate to FPNs if not resolved.
           </p>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="w-full min-w-[820px] text-xs">
               <thead className="text-neutral-400 border-b border-neutral-800">
                 <tr>
                   <th className="text-left py-2">Reference</th>
@@ -894,7 +922,7 @@ export default function PermitSentinel() {
 
       {/* Blockages table */}
       {blockages.length > 0 && (
-        <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
+        <div className="bg-app-card border border-app-border rounded-xl p-4 sm:p-5 shadow-sm">
           <h2 className="font-semibold mb-3">A55 Blockages ({blockages.length})</h2>
           <div className="space-y-2">
             {blockageRisks.map((br) => (
@@ -939,16 +967,23 @@ export default function PermitSentinel() {
           Upload a Street Manager CSV (Permits, S74, FPN, or Non-Compliance) and/or an A55 blockages CSV, or click <span className="text-neutral-300">Load Sample</span> to see the engine in action.
         </div>
       )}
-        </>
+        </div>
       )}
-      
+
       {section === "a55" && (
-        <A55ReportTab
-          reports={a55Reports}
-          onChange={setA55Reports}
-          blockages={blockages}
-          permits={permits}
-        />
+        <div
+          role="tabpanel"
+          id="permit-sentinel-panel-a55"
+          aria-labelledby="permit-sentinel-tab-a55"
+          className="space-y-5 outline-none"
+        >
+          <A55ReportTab
+            reports={a55Reports}
+            onChange={setA55Reports}
+            blockages={blockages}
+            permits={permits}
+          />
+        </div>
       )}
 
       <div className="text-xs text-neutral-600 text-center pt-4">
