@@ -395,7 +395,7 @@ export default function OtdrAuditor() {
                onChange={(e) => { const f = e.target.files?.[0]; if (f) handleSorUpload(f); }} />
         <div className="flex gap-2 flex-wrap">
           <button onClick={() => sorInputRef.current?.click()} disabled={sorLoading}
-                  className="bg-gold hover:bg-gold-hl text-neutral-950 font-medium disabled:opacity-50 px-4 py-2 rounded-md text-sm transition-colors">
+                  className="btn-gold-metallic px-4 py-2 rounded-md text-sm">
             {sorLoading ? "Parsing..." : "Upload .sor"}
           </button>
           <button onClick={handleSampleSor} disabled={sorLoading}
@@ -536,7 +536,7 @@ export default function OtdrAuditor() {
                onChange={(e) => { if (e.target.files) handlePhotoUpload(e.target.files); }} />
         <div className="flex gap-2 flex-wrap">
           <button onClick={() => photoInputRef.current?.click()} disabled={photoLoading}
-                  className="bg-gold hover:bg-gold-hl text-neutral-950 font-medium disabled:opacity-50 px-4 py-2 rounded-md text-sm transition-colors">
+                  className="btn-gold-metallic px-4 py-2 rounded-md text-sm">
             {photoLoading ? "Auditing..." : "Upload Photos"}
           </button>
           <button onClick={handleSamplePhoto} disabled={photoLoading}

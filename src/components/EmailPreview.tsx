@@ -12,7 +12,7 @@ export default function EmailPreview({ subject, body, copied, onCopy }: Props) {
         <h2 className="text-lg font-semibold">Client Progress Email</h2>
         <button
           onClick={onCopy}
-          className="bg-gold hover:bg-gold-hl text-neutral-950 px-3 py-1.5 rounded-md text-sm font-medium transition-colors"
+          className="btn-gold-metallic px-3 py-1.5 rounded-md text-sm font-medium"
         >
           {copied ? "✓ Copied" : "📋 Copy Email"}
         </button>

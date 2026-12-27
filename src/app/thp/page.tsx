@@ -314,7 +314,7 @@ export default function ThpPage() {
                 />
                 <button
                   onClick={addManualStreet}
-                  className="bg-gold hover:bg-gold-hl text-neutral-950 font-medium px-3 py-1.5 rounded-md text-sm transition-colors"
+                  className="btn-gold-metallic px-3 py-1.5 rounded-md text-sm font-medium"
                 >
                   Add
                 </button>
@@ -396,7 +396,7 @@ export default function ThpPage() {
                 placeholder="Count"
                 className="w-20 bg-app-bg border border-app-border rounded px-2 py-1.5 text-sm"
               />
-              <button onClick={addDueStreet} className="bg-gold hover:bg-gold-hl text-neutral-950 font-medium px-3 py-1.5 rounded-md text-sm transition-colors">
+              <button onClick={addDueStreet} className="btn-gold-metallic px-3 py-1.5 rounded-md text-sm font-medium">
                 Add
               </button>
             </div>
