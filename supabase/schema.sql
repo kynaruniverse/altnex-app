@@ -1,3 +1,4 @@
+
 -- ALTNEX Supabase schema
 -- Run this in: Supabase Dashboard → SQL Editor → New query → Run
 -- Idempotent. Safe to re-run any time (after code updates, fresh projects, etc.).
@@ -17,15 +18,16 @@ create table if not exists public.altnex_snapshots (
   primary key (workspace_id, module)
 );
 
--- If you ran an earlier version of this file with only ('thp','otdr','permits'),
--- the create table above is a no-op on your existing table and the check
--- constraint stays at 3 modules. Run these two statements once to update the
--- constraint to the current 8-module list:
---
---   alter table public.altnex_snapshots drop constraint if exists altnex_snapshots_module_check;
---   alter table public.altnex_snapshots add constraint altnex_snapshots_module_check
---     check (module in ('thp','otdr','permits','workpackages','dailyprogress','tasks','workspace','mapdata'));
-);
+-- Keep the module constraint correct on both new and existing installations.
+-- This also upgrades installations created with the original 3-module list.
+alter table public.altnex_snapshots
+  drop constraint if exists altnex_snapshots_module_check;
+
+alter table public.altnex_snapshots
+  add constraint altnex_snapshots_module_check
+  check (module in (
+    'thp', 'otdr', 'permits', 'workpackages', 'dailyprogress', 'tasks', 'workspace', 'mapdata'
+  ));
 
 create index if not exists idx_altnex_snapshots_workspace
   on public.altnex_snapshots (workspace_id);
@@ -51,10 +53,10 @@ create policy "altnex_by_workspace_header" on public.altnex_snapshots
   with check (
     workspace_id = (current_setting('request.headers', true)::json->>'x-workspace-id')
   );
-  
 
 -- Snapshot history (append-only). Powers deltas, Rollout Progress chart, Activity Feed.
 -- History rows accumulate; main snapshots table stays one row per (workspace, module).
+-- History intentionally records only the three core modules.
 create table if not exists public.altnex_snapshot_history (
   id bigserial primary key,
   workspace_id text not null,
@@ -78,4 +80,4 @@ create policy "altnex_history_by_workspace_header" on public.altnex_snapshot_his
   )
   with check (
     workspace_id = (current_setting('request.headers', true)::json->>'x-workspace-id')
-  );  
+  );

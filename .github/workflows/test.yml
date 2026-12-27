@@ -39,3 +39,58 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+          
+
+  schema:
+    name: Supabase Schema Validation (PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: altnex_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d altnex_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create Supabase anon role for RLS policies
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d altnex_test -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN;"
+
+      - name: Apply Supabase schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d altnex_test -v ON_ERROR_STOP=1 -f supabase/schema.sql
+
+      - name: Verify schema is safely re-runnable
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d altnex_test -v ON_ERROR_STOP=1 -f supabase/schema.sql
+
+      - name: Verify all eight snapshot modules are accepted
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d altnex_test -v ON_ERROR_STOP=1 <<'SQL'
+          BEGIN;
+          INSERT INTO public.altnex_snapshots (workspace_id, module, data)
+          VALUES
+            ('ci-check', 'thp', '{}'::jsonb),
+            ('ci-check', 'otdr', '{}'::jsonb),
+            ('ci-check', 'permits', '{}'::jsonb),
+            ('ci-check', 'workpackages', '{}'::jsonb),
+            ('ci-check', 'dailyprogress', '{}'::jsonb),
+            ('ci-check', 'tasks', '{}'::jsonb),
+            ('ci-check', 'workspace', '{}'::jsonb),
+            ('ci-check', 'mapdata', '{}'::jsonb);
+          ROLLBACK;
+          SQL
+          
