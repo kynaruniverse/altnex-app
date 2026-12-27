@@ -244,7 +244,7 @@ export default function ThpPage() {
           onClear={() => { setFeatures([]); setFileName(""); }}
         />
 
-        <details className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
+        <details className="bg-app-card border border-app-border rounded-lg p-4">
           <summary className="text-lg font-semibold cursor-pointer">
             Manual Overrides{" "}
             <span className="text-xs text-neutral-500 font-normal">
@@ -259,7 +259,7 @@ export default function ThpPage() {
                   type="number"
                   value={targetTHP}
                   onChange={(e) => setTargetTHP(Number(e.target.value) || 0)}
-                  className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+                  className="w-full bg-app-bg border border-app-border rounded px-2 py-1.5 text-sm"
                 />
               </div>
               <div>
@@ -268,7 +268,7 @@ export default function ThpPage() {
                   type="date"
                   value={sprintStart}
                   onChange={(e) => setSprintStart(e.target.value)}
-                  className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+                  className="w-full bg-app-bg border border-app-border rounded px-2 py-1.5 text-sm"
                 />
               </div>
               <div>
@@ -277,7 +277,7 @@ export default function ThpPage() {
                   type="number"
                   value={sprintDays}
                   onChange={(e) => setSprintDays(Number(e.target.value) || 1)}
-                  className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+                  className="w-full bg-app-bg border border-app-border rounded px-2 py-1.5 text-sm"
                 />
               </div>
             </div>
@@ -291,7 +291,7 @@ export default function ThpPage() {
                 value={manualCompleted}
                 onChange={(e) => setManualCompleted(e.target.value === "" ? "" : Number(e.target.value))}
                 placeholder={String(autoCompleted)}
-                className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+                className="w-full bg-app-bg border border-app-border rounded px-2 py-1.5 text-sm"
               />
             </div>
 
@@ -303,18 +303,18 @@ export default function ThpPage() {
                   value={newStreetName}
                   onChange={(e) => setNewStreetName(e.target.value)}
                   placeholder="Street name"
-                  className="flex-1 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+                  className="flex-1 bg-app-bg border border-app-border rounded px-2 py-1.5 text-sm"
                 />
                 <input
                   type="number"
                   value={newStreetCount}
                   onChange={(e) => setNewStreetCount(e.target.value === "" ? "" : Number(e.target.value))}
                   placeholder="Count"
-                  className="w-20 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+                  className="w-20 bg-app-bg border border-app-border rounded px-2 py-1.5 text-sm"
                 />
                 <button
                   onClick={addManualStreet}
-                  className="bg-blue-600 hover:bg-blue-500 px-3 py-1.5 rounded text-sm"
+                  className="bg-gold hover:bg-gold-hl text-neutral-950 font-medium px-3 py-1.5 rounded-md text-sm transition-colors"
                 >
                   Add
                 </button>
@@ -322,7 +322,7 @@ export default function ThpPage() {
               {manualStreets.length > 0 && (
                 <ul className="mt-2 space-y-1">
                   {manualStreets.map((ms, i) => (
-                    <li key={i} className="flex justify-between items-center text-sm bg-neutral-800 px-2 py-1 rounded">
+                    <li key={i} className="flex justify-between items-center text-sm bg-app-bg border border-app-border px-2 py-1 rounded-md">
                       <span>{ms.name} · {ms.count}</span>
                       <button
                         onClick={() => setManualStreets(manualStreets.filter((_, j) => j !== i))}
@@ -369,7 +369,7 @@ export default function ThpPage() {
         </details>
       </div>
 
-      <details className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
+      <details className="bg-app-card border border-app-border rounded-lg p-4">
         <summary className="text-lg font-semibold cursor-pointer">
           Client Email Extras{" "}
           <span className="text-xs text-neutral-500 font-normal">
@@ -387,23 +387,23 @@ export default function ThpPage() {
                 value={newDueName}
                 onChange={(e) => setNewDueName(e.target.value)}
                 placeholder="Street name"
-                className="flex-1 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+                className="flex-1 bg-app-bg border border-app-border rounded px-2 py-1.5 text-sm"
               />
               <input
                 type="number"
                 value={newDueCount}
                 onChange={(e) => setNewDueCount(e.target.value === "" ? "" : Number(e.target.value))}
                 placeholder="Count"
-                className="w-20 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+                className="w-20 bg-app-bg border border-app-border rounded px-2 py-1.5 text-sm"
               />
-              <button onClick={addDueStreet} className="bg-blue-600 hover:bg-blue-500 px-3 py-1.5 rounded text-sm">
+              <button onClick={addDueStreet} className="bg-gold hover:bg-gold-hl text-neutral-950 font-medium px-3 py-1.5 rounded-md text-sm transition-colors">
                 Add
               </button>
             </div>
             {dueStreets.length > 0 && (
               <ul className="mt-2 space-y-1">
                 {dueStreets.map((d, i) => (
-                  <li key={i} className="flex justify-between items-center text-sm bg-neutral-800 px-2 py-1 rounded">
+                  <li key={i} className="flex justify-between items-center text-sm bg-app-bg border border-app-border px-2 py-1 rounded-md">
                     <span>{d.name} · {d.count}</span>
                     <button
                       onClick={() => setDueStreets(dueStreets.filter((_, j) => j !== i))}
@@ -437,7 +437,7 @@ export default function ThpPage() {
               onChange={(e) => setCivilsNotes(e.target.value)}
               placeholder="Optional notes (e.g. 2 chambers built on Mill Road)"
               rows={2}
-              className="mt-2 w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+              className="mt-2 w-full bg-app-bg border border-app-border rounded px-2 py-1.5 text-sm"
             />
           </div>
         </div>
@@ -451,7 +451,7 @@ export default function ThpPage() {
           onCopy={copyEmail}
         />
       ) : (
-        <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-6 text-center text-sm text-neutral-400">
+        <div className="bg-app-card border border-app-border rounded-lg p-6 text-center text-sm text-neutral-400">
           Upload a QGIS file above (or tap <span className="text-neutral-200 font-medium">Try with example</span>) to see the client email draft here.
         </div>
       )}

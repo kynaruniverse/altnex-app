@@ -25,7 +25,7 @@ export default function PageIntro({ pageKey, icon, title, what, action }: Props)
   if (!visible) return null;
 
   return (
-    <div className="bg-blue-950/40 border border-blue-800 rounded-lg p-3 flex justify-between items-start gap-3">
+    <div className="bg-app-card border border-app-border border-l-2 border-l-gold rounded-lg p-3 flex justify-between items-start gap-3">
       <div className="text-sm">
         <div className="font-medium mb-1">{icon} {title}</div>
         <div className="text-neutral-300 text-xs">{what}</div>

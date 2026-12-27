@@ -26,7 +26,7 @@ export default function QgisUploader({ fileName, featureCount, onParsed, onClear
   }
 
   return (
-    <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 space-y-3">
+    <div className="bg-app-card border border-app-border rounded-lg p-4 space-y-3">
       <h2 className="text-lg font-semibold">QGIS Layer Upload</h2>
       <p className="text-xs text-neutral-400">
         Upload exported QGIS layer (.geojson, .json, .csv, or .txt) containing completed premise feature points.
@@ -34,7 +34,7 @@ export default function QgisUploader({ fileName, featureCount, onParsed, onClear
 
       {!fileName ? (
         <div
-          className="border-2 border-dashed border-neutral-700 rounded-lg p-8 text-center cursor-pointer hover:border-blue-500 transition"
+          className="border-2 border-dashed border-app-border rounded-lg p-8 text-center cursor-pointer hover:border-gold/50 transition"
           onClick={() => inputRef.current?.click()}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
@@ -48,7 +48,7 @@ export default function QgisUploader({ fileName, featureCount, onParsed, onClear
           <div className="text-xs text-neutral-500 mt-1">.geojson · .json · .csv · .txt</div>
         </div>
       ) : (
-        <div className="bg-neutral-800 rounded p-3 flex justify-between items-center">
+        <div className="bg-app-bg border border-app-border rounded-md p-3 flex justify-between items-center">
           <div>
             <div className="text-sm font-medium break-all">{fileName}</div>
             <div className="text-xs text-neutral-400">{featureCount} feature{featureCount === 1 ? "" : "s"} parsed</div>
@@ -67,7 +67,7 @@ export default function QgisUploader({ fileName, featureCount, onParsed, onClear
           <div className="text-xs text-neutral-500 text-center">or</div>
           <button
             onClick={() => onParsed("example.geojson", samplePremises())}
-            className="w-full bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 rounded py-2 text-sm"
+            className="w-full bg-app-bg hover:bg-neutral-900 border border-app-border rounded-md py-2 text-sm transition-colors"
           >
             Try with example (3 premises)
           </button>

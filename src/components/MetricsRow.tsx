@@ -10,7 +10,7 @@ export default function MetricsRow({ metrics }: { metrics: SprintMetrics }) {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
       {cards.map((c) => (
-        <div key={c.label} className="bg-neutral-900 border border-neutral-800 rounded-lg p-4">
+        <div key={c.label} className="bg-app-card border border-app-border rounded-lg p-4">
           <div className="text-xs text-neutral-400 uppercase tracking-wide">{c.label}</div>
           <div className="text-2xl font-bold mt-1">{c.value}</div>
           <div className="text-xs text-neutral-500 mt-1">{c.sub}</div>

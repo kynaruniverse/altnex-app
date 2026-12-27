@@ -385,7 +385,7 @@ export default function OtdrAuditor() {
         </div>
       </div>
 
-      <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 space-y-3">
+      <div className="bg-app-card border border-app-border rounded-lg p-4 space-y-3">
         <h2 className="text-lg font-semibold">OTDR Trace (.sor)</h2>
         <p className="text-xs text-neutral-400">
           Telcordia SR-4731 parser. Client spec defaults (section 3.10): splice ≤ 0.30 dB, mated connector ≤ 0.50 dB, 1:8 splitter ≤ 11.0 dB, cable ≤ 0.25 dB/km, total optical budget ≤ 23.0 dB. Change per workspace in Settings.
@@ -395,11 +395,11 @@ export default function OtdrAuditor() {
                onChange={(e) => { const f = e.target.files?.[0]; if (f) handleSorUpload(f); }} />
         <div className="flex gap-2 flex-wrap">
           <button onClick={() => sorInputRef.current?.click()} disabled={sorLoading}
-                  className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 px-4 py-2 rounded text-sm">
+                  className="bg-gold hover:bg-gold-hl text-neutral-950 font-medium disabled:opacity-50 px-4 py-2 rounded-md text-sm transition-colors">
             {sorLoading ? "Parsing..." : "Upload .sor"}
           </button>
           <button onClick={handleSampleSor} disabled={sorLoading}
-                  className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 disabled:opacity-50 px-4 py-2 rounded text-sm">
+                  className="bg-app-bg hover:bg-neutral-900 border border-app-border disabled:opacity-50 px-4 py-2 rounded-md text-sm transition-colors">
             Test Sample .sor (Mixed PASS/FAIL)
           </button>
         </div>
@@ -464,7 +464,7 @@ export default function OtdrAuditor() {
         )}
       </div>
 
-      <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 space-y-3">
+      <div className="bg-app-card border border-app-border rounded-lg p-4 space-y-3">
         <h2 className="text-lg font-semibold">Evidence Photos</h2>
         <p className="text-xs text-neutral-400">EXIF GPS is parsed in-browser and checked against the expected location.</p>
 
@@ -473,18 +473,18 @@ export default function OtdrAuditor() {
             <div className="text-xs text-neutral-400 mb-1.5">Location check</div>
             <div className="flex gap-2 text-xs flex-wrap">
               <button onClick={() => setMode("auto")}
-                      className={`px-3 py-1 rounded ${locationMode === "auto" ? "bg-blue-600" : "bg-neutral-800"}`}>
+                      className={`px-3 py-1 rounded ${locationMode === "auto" ? "bg-gold text-neutral-950 font-medium" : "bg-app-bg border border-app-border text-neutral-300"}`}>
                 Auto (match to my QGIS layer)
               </button>
               <button onClick={() => setMode("manual")}
-                      className={`px-3 py-1 rounded ${locationMode === "manual" ? "bg-blue-600" : "bg-neutral-800"}`}>
+                      className={`px-3 py-1 rounded ${locationMode === "manual" ? "bg-gold text-neutral-950 font-medium" : "bg-app-bg border border-app-border text-neutral-300"}`}>
                 Manual (enter coordinates)
               </button>
             </div>
           </div>
 
           {locationMode === "auto" && (
-            <div className="text-xs rounded p-2 border border-neutral-700 bg-neutral-800/50">
+            <div className="text-xs rounded-md p-2 border border-app-border bg-app-bg/60">
               {thpPremiseCount > 0 ? (
                 <span className="text-green-300">
                   Photos match to the nearest premise in your QGIS layer ({thpPremiseCount} premise{thpPremiseCount === 1 ? "" : "s"} loaded).
@@ -501,24 +501,24 @@ export default function OtdrAuditor() {
             <>
               <div className="flex gap-2 text-xs">
                 <button onClick={() => setCoordMode("os_grid")}
-                        className={`px-3 py-1 rounded ${coordMode === "os_grid" ? "bg-blue-600" : "bg-neutral-800"}`}>OS Grid</button>
+                        className={`px-3 py-1 rounded ${coordMode === "os_grid" ? "bg-gold text-neutral-950 font-medium" : "bg-app-bg border border-app-border text-neutral-300"}`}>OS Grid</button>
                 <button onClick={() => setCoordMode("wgs84")}
-                        className={`px-3 py-1 rounded ${coordMode === "wgs84" ? "bg-blue-600" : "bg-neutral-800"}`}>WGS84</button>
+                        className={`px-3 py-1 rounded ${coordMode === "wgs84" ? "bg-gold text-neutral-950 font-medium" : "bg-app-bg border border-app-border text-neutral-300"}`}>WGS84</button>
               </div>
 
               {coordMode === "os_grid" ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input type="number" value={expectedEast} onChange={(e) => setExpectedEast(e.target.value)}
-                         placeholder="Eastings (545200)" className="w-full min-w-0 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm" />
+                         placeholder="Eastings (545200)" className="w-full min-w-0 bg-app-bg border border-app-border rounded px-2 py-1.5 text-sm" />
                   <input type="number" value={expectedNorth} onChange={(e) => setExpectedNorth(e.target.value)}
-                         placeholder="Northings (258300)" className="w-full min-w-0 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm" />
+                         placeholder="Northings (258300)" className="w-full min-w-0 bg-app-bg border border-app-border rounded px-2 py-1.5 text-sm" />
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input type="number" step="0.000001" value={expectedLat} onChange={(e) => setExpectedLat(e.target.value)}
-                         placeholder="Latitude (e.g. 51.794701)" className="w-full min-w-0 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm" />
+                         placeholder="Latitude (e.g. 51.794701)" className="w-full min-w-0 bg-app-bg border border-app-border rounded px-2 py-1.5 text-sm" />
                   <input type="number" step="0.000001" value={expectedLon} onChange={(e) => setExpectedLon(e.target.value)}
-                         placeholder="Longitude (e.g. -0.123456)" className="w-full min-w-0 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm" />
+                         placeholder="Longitude (e.g. -0.123456)" className="w-full min-w-0 bg-app-bg border border-app-border rounded px-2 py-1.5 text-sm" />
                 </div>
               )}
             </>
@@ -527,7 +527,7 @@ export default function OtdrAuditor() {
           <div className="flex items-center gap-2 text-xs text-neutral-400">
             <span>Tolerance:</span>
             <input type="number" value={tolerance} onChange={(e) => setTolerance(Number(e.target.value) || 0)}
-                   className="w-20 bg-neutral-800 border border-neutral-700 rounded px-2 py-1 text-sm" />
+                   className="w-20 bg-app-bg border border-app-border rounded px-2 py-1 text-sm" />
             <span>meters</span>
           </div>
         </div>
@@ -536,11 +536,11 @@ export default function OtdrAuditor() {
                onChange={(e) => { if (e.target.files) handlePhotoUpload(e.target.files); }} />
         <div className="flex gap-2 flex-wrap">
           <button onClick={() => photoInputRef.current?.click()} disabled={photoLoading}
-                  className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 px-4 py-2 rounded text-sm">
+                  className="bg-gold hover:bg-gold-hl text-neutral-950 font-medium disabled:opacity-50 px-4 py-2 rounded-md text-sm transition-colors">
             {photoLoading ? "Auditing..." : "Upload Photos"}
           </button>
           <button onClick={handleSamplePhoto} disabled={photoLoading}
-                  className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 disabled:opacity-50 px-4 py-2 rounded text-sm">
+                  className="bg-app-bg hover:bg-neutral-900 border border-app-border disabled:opacity-50 px-4 py-2 rounded-md text-sm transition-colors">
             Test Sample Geotagged Photo
           </button>
         </div>
@@ -601,7 +601,7 @@ export default function OtdrAuditor() {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-neutral-800 rounded p-2">
+    <div className="bg-app-bg border border-app-border rounded-md p-2">
       <div className="text-xs text-neutral-500">{label}</div>
       <div className="text-sm font-medium">{value}</div>
     </div>
