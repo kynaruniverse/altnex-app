@@ -11,7 +11,7 @@ test.describe("ALTNEX smoke tests", () => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
 
-    for (const route of ["/", "/thp", "/otdr-auditor", "/permit-sentinel", "/command-center", "/settings", "/field"]) {
+    for (const route of ["/", "/thp", "/otdr-auditor", "/permit-sentinel", "/command-center", "/settings", "/field", "/build-plan"]) {
       await page.goto(route);
       await page.waitForLoadState("networkidle");
       // innerText ignores <script> tags (Next.js embeds the 404 boundary template in the RSC payload)
@@ -128,6 +128,33 @@ test.describe("ALTNEX smoke tests", () => {
 
     await expect(progressTab).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("button", { name: /WP-CIV-01/ })).toBeVisible();
+
+    const hasHorizontalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth
+    );
+
+    expect(hasHorizontalOverflow).toBe(false);
+  });
+
+  test("build plan: GeoPackage import screen renders correctly on mobile", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/build-plan");
+
+    await expect(
+      page.getByRole("heading", { name: "Build Plan · GeoPackage Baseline" })
+    ).toBeVisible();
+
+    await expect(
+      page.getByRole("heading", { name: "Import GeoPackage (.gpkg)" })
+    ).toBeVisible();
+
+    await expect(
+      page.getByRole("button", { name: "Upload .gpkg" })
+    ).toBeVisible();
+
+    await expect(
+      page.getByText("No map geometry loaded yet")
+    ).toBeVisible();
 
     const hasHorizontalOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth

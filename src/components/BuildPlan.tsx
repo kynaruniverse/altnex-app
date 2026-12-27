@@ -97,7 +97,7 @@ export default function BuildPlan() {
   const preview = imported ?? existing;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 w-full max-w-5xl mx-auto px-0 sm:px-1">
       <PageIntro
         pageKey="build-plan"
         icon="🗺️"
@@ -107,13 +107,13 @@ export default function BuildPlan() {
       />
 
       <div>
-        <h1 className="text-2xl font-bold">Build Plan · GeoPackage Baseline</h1>
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Build Plan · GeoPackage Baseline</h1>
         <p className="text-sm text-neutral-400 mt-1">
           Layer names match by prefix before the UUID (e.g. DISTRIBUTION_POINTS_TELECOM_PREMISE). All layers EPSG:27700 are converted to WGS84 for the map.
         </p>
       </div>
 
-      <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 space-y-3">
+      <div className="bg-app-card border border-app-border rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
         <div className="flex justify-between items-center flex-wrap gap-2">
           <h2 className="font-semibold">Import GeoPackage (.gpkg)</h2>
           {preview && (
@@ -137,16 +137,16 @@ export default function BuildPlan() {
           <button
             onClick={() => fileRef.current?.click()}
             disabled={loading}
-            className="bg-gold hover:bg-amber-400 text-neutral-950 font-medium disabled:opacity-50 px-4 py-2 rounded text-sm"
+            className="btn-gold-metallic min-h-11 px-4 py-2.5 rounded-lg text-sm disabled:opacity-50"
           >
             {loading ? "Parsing GeoPackage..." : "Upload .gpkg"}
           </button>
           {layers.length > 0 && (
             <>
-              <button onClick={selectDefaults} className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 px-3 py-2 rounded text-sm">
+              <button onClick={selectDefaults} className="min-h-11 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 px-3 py-2.5 rounded-lg text-sm">
                 Select recommended layers
               </button>
-              <button onClick={importSelected} className="bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded text-sm">
+              <button onClick={importSelected} className="min-h-11 btn-gold-metallic px-4 py-2.5 rounded-lg text-sm">
                 Import selected layers to map
               </button>
             </>
@@ -168,7 +168,7 @@ export default function BuildPlan() {
             </div>
             <div className="space-y-1 max-h-80 overflow-y-auto">
               {layers.map((l) => (
-                <label key={l.tableName} className="flex items-start gap-2 text-xs bg-neutral-950 border border-neutral-800 rounded px-2 py-1.5 cursor-pointer">
+                <label key={l.tableName} className="flex items-start gap-3 text-xs bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-3 cursor-pointer hover:border-neutral-600 transition-colors">
                   <input
                     type="checkbox"
                     checked={Boolean(selected[l.tableName])}
@@ -190,10 +190,10 @@ export default function BuildPlan() {
         )}
       </div>
 
-      <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 space-y-3">
+      <div className="bg-app-card border border-app-border rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
         <div className="flex justify-between items-center flex-wrap gap-2">
           <h2 className="font-semibold">Map preview</h2>
-          <Link href="/" className="text-xs text-gold hover:text-amber-300">Open Dashboard map →</Link>
+          <Link href="/" className="text-xs text-gold hover:text-amber-300 underline underline-offset-4">Open Dashboard map →</Link>
         </div>
         <MapPanel heightClass="h-80" />
       </div>
