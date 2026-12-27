@@ -84,7 +84,7 @@ test.describe("ALTNEX smoke tests", () => {
     const tasksTab = page.getByRole("tab", { name: /^Tasks$/i });
 
     await expect(wpTab).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("button", { name: /WP-CIV-01/ })).toBeVisible();
+    await expect(page.getByText("WP-CIV-01")).toBeVisible();
 
     await dpTab.click();
 
@@ -99,7 +99,7 @@ test.describe("ALTNEX smoke tests", () => {
     await wpTab.click();
 
     await expect(wpTab).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("button", { name: /WP-CIV-01/ })).toBeVisible();
+    await expect(page.getByText("WP-CIV-01")).toBeVisible();
   });
 
   test("field view: progress and A55b tabs work correctly on mobile", async ({ page }) => {
@@ -116,7 +116,7 @@ test.describe("ALTNEX smoke tests", () => {
     await expect(page.getByRole("heading", { name: "Field View" })).toBeVisible();
     await expect(progressTab).toHaveAttribute("aria-selected", "true");
     await expect(page.getByText("Open work packages for Crew A")).toBeVisible();
-    await expect(page.getByText("WP-CIV-01")).toBeVisible();
+    await expect(page.getByRole("button", { name: /WP-CIV-01/ })).toBeVisible();
 
     await a55bTab.click();
 
@@ -127,7 +127,7 @@ test.describe("ALTNEX smoke tests", () => {
     await progressTab.click();
 
     await expect(progressTab).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByText("WP-CIV-01")).toBeVisible();
+    await expect(page.getByRole("button", { name: /WP-CIV-01/ })).toBeVisible();
 
     const hasHorizontalOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth
