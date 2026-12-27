@@ -84,7 +84,7 @@ test.describe("ALTNEX smoke tests", () => {
     const tasksTab = page.getByRole("tab", { name: /^Tasks$/i });
 
     await expect(wpTab).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByText("WP-CIV-01")).toBeVisible();
+    await expect(page.getByRole("button", { name: /WP-CIV-01/ })).toBeVisible();
 
     await dpTab.click();
 
@@ -99,7 +99,7 @@ test.describe("ALTNEX smoke tests", () => {
     await wpTab.click();
 
     await expect(wpTab).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByText("WP-CIV-01")).toBeVisible();
+    await expect(page.getByRole("button", { name: /WP-CIV-01/ })).toBeVisible();
   });
 
   test("field view: progress and A55b tabs work correctly on mobile", async ({ page }) => {
