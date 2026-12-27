@@ -11,7 +11,7 @@ test.describe("ALTNEX smoke tests", () => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
 
-    for (const route of ["/", "/thp", "/otdr-auditor", "/permit-sentinel", "/command-center", "/settings"]) {
+    for (const route of ["/", "/thp", "/otdr-auditor", "/permit-sentinel", "/command-center", "/settings", "/field"]) {
       await page.goto(route);
       await page.waitForLoadState("networkidle");
       // innerText ignores <script> tags (Next.js embeds the 404 boundary template in the RSC payload)
@@ -100,6 +100,40 @@ test.describe("ALTNEX smoke tests", () => {
 
     await expect(wpTab).toHaveAttribute("aria-selected", "true");
     await expect(page.getByText("WP-CIV-01")).toBeVisible();
+  });
+
+  test("field view: progress and A55b tabs work correctly on mobile", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    await page.goto("/jobs");
+    await page.getByRole("button", { name: /Load samples/i }).click();
+
+    await page.goto("/field");
+
+    const progressTab = page.getByRole("tab", { name: "Daily Progress" });
+    const a55bTab = page.getByRole("tab", { name: "A55b Evidence" });
+
+    await expect(page.getByRole("heading", { name: "Field View" })).toBeVisible();
+    await expect(progressTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByText("Open work packages for Crew A")).toBeVisible();
+    await expect(page.getByText("WP-CIV-01")).toBeVisible();
+
+    await a55bTab.click();
+
+    await expect(a55bTab).toHaveAttribute("aria-selected", "true");
+    await expect(progressTab).toHaveAttribute("aria-selected", "false");
+    await expect(page.getByText(/No active A55 reports/i)).toBeVisible();
+
+    await progressTab.click();
+
+    await expect(progressTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByText("WP-CIV-01")).toBeVisible();
+
+    const hasHorizontalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth
+    );
+
+    expect(hasHorizontalOverflow).toBe(false);
   });
   
   test("cross-module: permit data appears in Command Center", async ({ page }) => {

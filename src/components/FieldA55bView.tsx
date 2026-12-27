@@ -138,7 +138,7 @@ export default function FieldA55bView() {
 
   if (activeReports.length === 0) {
     return (
-      <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 text-sm text-neutral-400">
+      <div className="bg-app-card border border-app-border rounded-xl p-5 text-sm text-neutral-400">
         No active A55 reports. Ask the office to submit an A55 report on Permit Sentinel → A55 &amp; A55b tab first.
       </div>
     );
@@ -146,7 +146,7 @@ export default function FieldA55bView() {
 
   return (
     <div className="space-y-4">
-      <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-3 text-xs text-neutral-500">
+      <div className="bg-app-card border border-app-border rounded-xl p-4 text-xs text-neutral-400">
         Capture A55b evidence from the field. Photos are stored as metadata (filename, timestamp, GPS) against the matching Circet item. Office reviews on Permit Sentinel → A55 &amp; A55b tab and can adjust Pass/Fail.
       </div>
 
@@ -179,11 +179,12 @@ export default function FieldA55bView() {
         const circet = r.blockage_type === "duct" ? A55B_CIRCET_DUCT_ITEMS : A55B_CIRCET_POLE_ITEMS;
 
         return (
-          <div key={r.id} className="bg-neutral-900 border border-neutral-800 rounded-xl p-3 space-y-2">
+          <div key={r.id} className="bg-app-card border border-app-border rounded-xl p-4 sm:p-5 space-y-3 shadow-sm">
             <button
               type="button"
+              aria-expanded={isSelected}
               onClick={() => setSelectedId(isSelected ? "" : r.id)}
-              className="w-full text-left"
+              className="w-full text-left rounded-lg p-2 -m-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
             >
               <div className="flex justify-between items-start gap-2">
                 <div>
@@ -209,7 +210,7 @@ export default function FieldA55bView() {
                     status: "Not started" as A55bItemStatus,
                   };
                   return (
-                    <div key={c.id} className="border border-neutral-800 rounded p-2 text-xs space-y-1.5">
+                    <div key={c.id} className="border border-app-border bg-neutral-950/60 rounded-xl p-3 sm:p-4 text-xs space-y-3">
                       <div className="flex items-start gap-2">
                         <span className="text-neutral-200">
                           {c.mandatory ? "" : "⊙ "}
@@ -223,7 +224,7 @@ export default function FieldA55bView() {
                         <select
                           value={item.status}
                           onChange={(e) => setItemStatus(c.id, e.target.value as A55bItemStatus)}
-                          className={`text-[11px] rounded border px-1.5 py-0.5 ${statusStyle(item.status)}`}
+                          className={`min-w-0 rounded-lg border px-3 py-2 text-xs font-medium ${statusStyle(item.status)}`}
                         >
                           {STATUSES.map((s) => (
                             <option key={s} value={s}>
@@ -241,7 +242,7 @@ export default function FieldA55bView() {
                             )}
                             <button
                               onClick={() => clearPhoto(c.id)}
-                              className="text-red-400 hover:text-red-300 text-[11px]"
+                              className="text-red-400 hover:text-red-300 text-xs font-medium px-2 py-1 rounded"
                             >
                               remove
                             </button>
@@ -249,7 +250,7 @@ export default function FieldA55bView() {
                         ) : (
                           <button
                             onClick={() => startPhoto(c.id)}
-                            className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 px-2 py-0.5 rounded text-[11px]"
+                            className="bg-neutral-950 hover:bg-neutral-800 border border-neutral-700 px-3 py-2 rounded-lg text-xs font-medium"
                           >
                             📷 Attach photo
                           </button>

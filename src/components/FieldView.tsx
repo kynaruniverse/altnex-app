@@ -210,7 +210,7 @@ export default function FieldView() {
   const canSubmit = Boolean(selectedWpId) && (Number(premises) > 0 || notes.trim().length > 0 || evidence.length > 0);
 
   return (
-    <div className="space-y-6 max-w-xl mx-auto">
+    <div className="space-y-5 w-full max-w-2xl mx-auto px-0 sm:px-1">
       <PageIntro
         pageKey="field"
         icon="📱"
@@ -224,23 +224,33 @@ export default function FieldView() {
         <p className="text-sm text-neutral-400 mt-1">Assigned work packages, daily progress and A55b evidence from the field.</p>
       </div>
 
-      <div className="flex gap-1 border-b border-neutral-800">
+      <div
+        role="tablist"
+        aria-label="Field work sections"
+        className="flex gap-2 border-b border-neutral-800 overflow-x-auto"
+      >
         <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "progress"}
           onClick={() => setMode("progress")}
-          className={`px-4 py-2 text-sm whitespace-nowrap rounded-t ${
+          className={`px-4 py-3 text-sm whitespace-nowrap border-b-2 transition-colors ${
             mode === "progress"
-              ? "bg-neutral-900 text-gold border-b-2 border-gold"
-              : "text-neutral-400 hover:text-neutral-200"
+              ? "bg-neutral-900/60 text-gold border-gold font-semibold"
+              : "border-transparent text-neutral-400 hover:text-neutral-200 hover:border-neutral-600"
           }`}
         >
         Daily Progress
         </button>
         <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "a55b"}
           onClick={() => setMode("a55b")}
-          className={`px-4 py-2 text-sm whitespace-nowrap rounded-t ${
+          className={`px-4 py-3 text-sm whitespace-nowrap border-b-2 transition-colors ${
             mode === "a55b"
-              ? "bg-neutral-900 text-gold border-b-2 border-gold"
-              : "text-neutral-400 hover:text-neutral-200"
+              ? "bg-neutral-900/60 text-gold border-gold font-semibold"
+              : "border-transparent text-neutral-400 hover:text-neutral-200 hover:border-neutral-600"
           }`}
         >
           A55b Evidence
@@ -251,7 +261,7 @@ export default function FieldView() {
 
       {mode === "progress" && (
         <>
-      <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 space-y-3">
+      <div className="bg-app-card border border-app-border rounded-xl p-4 sm:p-5 shadow-sm space-y-4">
         <div>
           <label className="text-xs text-neutral-400 block mb-1">Crew</label>
           {crews.length === 0 ? (
@@ -262,7 +272,7 @@ export default function FieldView() {
             <select
               value={crew}
               onChange={(e) => chooseCrew(e.target.value)}
-              className="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-sm"
+              className="w-full min-w-0 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-3 text-sm text-neutral-100 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold/30"
             >
               {crews.map((c) => (
                 <option key={c} value={c}>{c}</option>
@@ -286,7 +296,7 @@ export default function FieldView() {
                     key={w.id}
                     type="button"
                     onClick={() => setSelectedWpId(active ? "" : w.id)}
-                    className={`w-full text-left rounded-lg border px-3 py-2 transition ${
+                    className={`w-full text-left rounded-xl border p-3 sm:p-4 transition-colors ${
                       active ? "border-gold bg-gold/10" : "border-neutral-800 bg-neutral-950 hover:border-neutral-700"
                     }`}
                   >
@@ -316,7 +326,7 @@ export default function FieldView() {
       </div>
 
       {selectedWp && (
-        <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 space-y-4">
+        <div className="bg-app-card border border-app-border rounded-xl p-4 sm:p-5 shadow-sm space-y-4">
           <div>
             <div className="text-xs uppercase tracking-wide text-neutral-500">Log progress</div>
             <div className="font-semibold mt-0.5">
@@ -327,17 +337,17 @@ export default function FieldView() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="text-xs text-neutral-400 block mb-1">Date</label>
-              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-2 text-sm" />
+              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full min-w-0 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-3 text-sm text-neutral-100 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold/30" />
             </div>
             <div>
               <label className="text-xs text-neutral-400 block mb-1">Premises completed (AS BUILT)</label>
-              <input type="number" inputMode="numeric" value={premises} onChange={(e) => setPremises(e.target.value)} placeholder="e.g. 6" className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-2 text-sm" />
+              <input type="number" inputMode="numeric" value={premises} onChange={(e) => setPremises(e.target.value)} placeholder="e.g. 6" className="w-full min-w-0 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-3 text-sm text-neutral-100 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold/30" />
             </div>
           </div>
 
           <div>
             <label className="text-xs text-neutral-400 block mb-1">Civils / work notes</label>
-            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="e.g. Duct cleared section 3, 120m rodded" className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-2 text-sm" />
+            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="e.g. Duct cleared section 3, 120m rodded" className="w-full min-w-0 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-3 text-sm text-neutral-100 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold/30" />
           </div>
 
           <div>
@@ -370,11 +380,11 @@ export default function FieldView() {
               onChange={(e) => { const f = e.target.files?.[0]; if (f) handleSor(f); e.target.value = ""; }} />
             <div className="flex gap-2 flex-wrap">
               <button type="button" onClick={() => photoRef.current?.click()} disabled={photoLoading}
-                className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 disabled:opacity-50 px-3 py-1.5 rounded text-sm">
+                className="bg-neutral-950 hover:bg-neutral-800 border border-neutral-700 disabled:opacity-50 px-4 py-3 rounded-lg text-sm font-medium">
                 {photoLoading ? "Reading photo..." : "📷 Take / upload photo"}
               </button>
               <button type="button" onClick={() => sorRef.current?.click()}
-                className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 px-3 py-1.5 rounded text-sm">
+                className="bg-neutral-950 hover:bg-neutral-800 border border-neutral-700 px-4 py-3 rounded-lg text-sm font-medium">
                 📄 Attach .sor file
               </button>
             </div>
@@ -423,14 +433,14 @@ export default function FieldView() {
             type="button"
             onClick={submit}
             disabled={!canSubmit}
-            className="w-full bg-gold hover:bg-amber-400 text-neutral-950 font-medium disabled:opacity-40 px-4 py-2.5 rounded-lg text-sm"
+            className="btn-gold-metallic w-full disabled:opacity-40 px-4 py-3 rounded-lg text-sm"
           >
             Submit daily progress
           </button>
         </div>
       )}
 
-      <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
+      <div className="bg-app-card border border-app-border rounded-xl p-4 sm:p-5 shadow-sm">
         <div className="flex justify-between items-center mb-3">
           <h2 className="font-semibold">Recent field submissions</h2>
           <span className="text-[11px] text-neutral-500">{dp.length} total</span>
@@ -444,7 +454,7 @@ export default function FieldView() {
               const photos = ev.filter((e) => e.kind === "photo").length;
               const sor = ev.filter((e) => e.kind === "sor").length;
               return (
-                <div key={r.id} className="border border-neutral-800 rounded p-2 text-xs">
+                <div key={r.id} className="border border-app-border bg-neutral-950/60 rounded-xl p-3 sm:p-4 text-xs space-y-1">
                   <div className="font-medium text-neutral-200">
                     <span className="font-mono text-gold">{r.date}</span> · {r.wp ? `${r.wp.reference}` : "WP"} · {r.premises_completed} premise{r.premises_completed === 1 ? "" : "s"}
                   </div>
