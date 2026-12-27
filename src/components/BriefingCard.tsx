@@ -19,7 +19,7 @@ export default function BriefingCard({ briefing }: { briefing: BriefingOutput })
   };
 
   return (
-    <div className="bg-gradient-to-br from-neutral-900 to-neutral-900/50 border border-neutral-800 rounded-lg p-5">
+    <div className="bg-app-card border border-app-border rounded-lg p-5">
       <div className="flex justify-between items-start mb-4">
         <div>
           <h2 className="text-lg font-semibold">{briefing.greeting}</h2>
@@ -27,7 +27,7 @@ export default function BriefingCard({ briefing }: { briefing: BriefingOutput })
         </div>
         <button
           onClick={copy}
-          className="bg-blue-600 hover:bg-blue-500 px-3 py-1.5 rounded text-sm"
+          className="bg-gold hover:bg-gold-hl text-neutral-950 font-medium px-3 py-1.5 rounded-md text-sm transition-colors"
         >
           {copied ? "✓ Copied" : "📋 Copy Brief"}
         </button>
@@ -35,7 +35,7 @@ export default function BriefingCard({ briefing }: { briefing: BriefingOutput })
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {briefing.sections.map((s, i) => (
-          <div key={i} className={`bg-neutral-950/50 border-l-2 pl-3 py-2 ${toneStyles[s.tone ?? "neutral"]}`}>
+          <div key={i} className={`bg-app-bg/50 border-l-2 pl-3 py-2 ${toneStyles[s.tone ?? "neutral"]}`}>
             <div className="text-xs font-semibold text-neutral-300 uppercase tracking-wide mb-1.5">
               {s.heading}
             </div>

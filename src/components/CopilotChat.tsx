@@ -98,8 +98,8 @@ export default function CopilotChat({ store }: { store: StoreSchema }) {
   }
 
   return (
-    <div className="bg-neutral-900 border border-neutral-800 rounded-lg flex flex-col h-[600px]">
-      <div className="px-4 py-3 border-b border-neutral-800 flex justify-between items-center">
+    <div className="bg-app-card border border-app-border rounded-lg flex flex-col h-[600px]">
+      <div className="px-4 py-3 border-b border-app-border flex justify-between items-center">
         <div>
           <div className="font-semibold">🤖 Co-Pilot</div>
           <div className="text-xs text-neutral-500">Rule-based query engine · deterministic, no LLM key needed</div>
@@ -120,7 +120,7 @@ export default function CopilotChat({ store }: { store: StoreSchema }) {
                 <button
                   key={s}
                   onClick={() => send(s)}
-                  className="text-xs px-2 py-1 rounded bg-neutral-800 hover:bg-neutral-700 border border-neutral-700"
+                  className="text-xs px-2 py-1 rounded bg-app-bg hover:bg-neutral-900 border border-app-border text-neutral-300 transition-colors"
                 >
                   {s}
                 </button>
@@ -132,11 +132,11 @@ export default function CopilotChat({ store }: { store: StoreSchema }) {
         {messages.map((m, i) => (
           <div key={i} className={m.role === "user" ? "text-right" : ""}>
             {m.role === "user" ? (
-              <div className="inline-block bg-blue-600 rounded-lg px-3 py-1.5 text-sm max-w-[85%] text-left">
+              <div className="inline-block bg-gold/15 border border-gold/30 text-gold rounded-lg px-3 py-1.5 text-sm max-w-[85%] text-left">
                 {m.content}
               </div>
             ) : (
-              <div className="bg-neutral-950 border border-neutral-800 rounded-lg p-3 max-w-full">
+              <div className="bg-app-bg border border-app-border rounded-lg p-3 max-w-full">
                 <div className="font-medium text-sm mb-2">{m.response!.title}</div>
                 <div className="text-sm text-neutral-200 whitespace-pre-wrap">
                   {renderMarkdownLite(m.response!.body)}
@@ -144,7 +144,7 @@ export default function CopilotChat({ store }: { store: StoreSchema }) {
                 {m.response!.copyText && (
                   <button
                     onClick={() => copyText(m.response!.copyText!, i)}
-                    className="mt-2 text-xs bg-blue-600 hover:bg-blue-500 px-2 py-1 rounded"
+                    className="mt-2 text-xs bg-gold hover:bg-gold-hl text-neutral-950 font-medium px-2 py-1 rounded transition-colors"
                   >
                     {copiedIdx === i ? "✓ Copied" : "📋 Copy"}
                   </button>
@@ -155,7 +155,7 @@ export default function CopilotChat({ store }: { store: StoreSchema }) {
         ))}
       </div>
 
-      <div className="border-t border-neutral-800 p-3">
+      <div className="border-t border-app-border p-3">
         <div className="flex gap-2">
           <input
             ref={inputRef}
@@ -164,12 +164,12 @@ export default function CopilotChat({ store }: { store: StoreSchema }) {
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") send(input); }}
             placeholder="Ask a question or type /help..."
-            className="flex-1 bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-sm focus:outline-none focus:border-blue-500"
+            className="flex-1 bg-app-bg border border-app-border rounded-md px-3 py-1.5 text-sm focus:outline-none focus:border-gold/40 transition-colors"
           />
           <button
             onClick={() => send(input)}
             disabled={!input.trim()}
-            className="bg-blue-600 hover:bg-blue-500 disabled:opacity-40 px-4 py-1.5 rounded text-sm"
+            className="bg-gold hover:bg-gold-hl text-neutral-950 font-medium disabled:opacity-40 px-4 py-1.5 rounded-md text-sm transition-colors"
           >
             Send
           </button>
@@ -184,7 +184,7 @@ function renderMarkdownLite(text: string) {
   return parts.map((p, i) => {
     if (p.startsWith("**") && p.endsWith("**")) return <strong key={i}>{p.slice(2, -2)}</strong>;
     if (p.startsWith("`") && p.endsWith("`")) {
-      return <code key={i} className="bg-neutral-800 px-1 rounded text-xs">{p.slice(1, -1)}</code>;
+      return <code key={i} className="bg-app-bg border border-app-border px-1 rounded text-xs">{p.slice(1, -1)}</code>;
     }
     return <span key={i}>{p}</span>;
   });
