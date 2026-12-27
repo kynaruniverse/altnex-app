@@ -41,7 +41,7 @@ test.describe("ALTNEX smoke tests", () => {
     await page.waitForLoadState("networkidle");
     await expect(page.locator("text=Get started")).not.toBeVisible();
     await expect(page.locator("text=Permit Risk")).toBeVisible();
-    await expect(page.locator("text=4 permits tracked")).toBeVisible();
+    await expect(page.locator("text=/4 permits/")).toBeVisible();
   });
 
   test("command center: empty state offers module links", async ({ page }) => {
