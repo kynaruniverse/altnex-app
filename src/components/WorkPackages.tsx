@@ -234,7 +234,7 @@ export default function WorkPackages() {
               <input value={wPermits} onChange={(e) => setWPermits(e.target.value)} placeholder="Linked permits (comma)" className="w-full min-w-0 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-neutral-100 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold/30" />
               <input value={wBlockages} onChange={(e) => setWBlockages(e.target.value)} placeholder="Linked blockages (comma)" className="w-full min-w-0 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-neutral-100 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold/30" />
             </div>
-            <input value={wNotes} onChange={(e) => setWNotes(e.target.value)} placeholder="Notes (optional)" className="w-full w-full min-w-0 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-neutral-100 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold/30" />
+            <input value={wNotes} onChange={(e) => setWNotes(e.target.value)} placeholder="Notes (optional)" className="w-full min-w-0 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-neutral-100 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold/30" />
             <button onClick={addWp} disabled={!wRef.trim() || !wTitle.trim()} className="btn-gold-metallic disabled:opacity-50 px-4 py-2.5 rounded-lg text-sm">
               Add work package
             </button>

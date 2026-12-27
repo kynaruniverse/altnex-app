@@ -94,7 +94,7 @@ test.describe("ALTNEX smoke tests", () => {
     await tasksTab.click();
 
     await expect(tasksTab).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("heading", { name: "Tasks" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Tasks", exact: true })).toBeVisible();
 
     await wpTab.click();
 
