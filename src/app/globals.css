@@ -1,3 +1,38 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  --gold: #D4A24E;
+  --gold-hl: #F5C871;
+  --app-bg: #0A0A0A;
+  --app-card: #111111;
+  --app-border: #1F1F1F;
+}
+
+html {
+  scrollbar-color: #2a2a2a #0a0a0a;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0a0a0a;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2a2a2a;
+  border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3a3a3a;
+}
+
+::selection {
+  background: rgba(212, 162, 78, 0.35);
+  color: #ffffff;
+}
