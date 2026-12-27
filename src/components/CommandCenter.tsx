@@ -4,7 +4,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
   House,
-  Layers,
+  Stack,
   Warning,
   UsersThree,
   CheckCircle,
@@ -334,7 +334,7 @@ export default function CommandCenter() {
               deltaGoodWhenUp
             />
             <KpiCard
-              icon={<Layers size={14} weight="regular" className="text-gold" />}
+              icon={<Stack size={14} weight="regular" className="text-gold" />}
               label="Live Builds"
               value={liveBuilds !== null ? liveBuilds.toLocaleString() : "—"}
               sub={store.permits ? `${liveBuilds} permit records` : "No permit data"}
