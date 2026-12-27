@@ -73,6 +73,34 @@ test.describe("ALTNEX smoke tests", () => {
 
     expect(canScrollHorizontally).toBe(true);
   });
+
+  test("work packages: tabs switch correctly and sample data is available", async ({ page }) => {
+    await page.goto("/jobs");
+
+    await page.getByRole("button", { name: /Load samples/i }).click();
+
+    const wpTab = page.getByRole("tab", { name: /Work Packages/i });
+    const dpTab = page.getByRole("tab", { name: /Daily Progress/i });
+    const tasksTab = page.getByRole("tab", { name: /^Tasks$/i });
+
+    await expect(wpTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByText("WP-CIV-01")).toBeVisible();
+
+    await dpTab.click();
+
+    await expect(dpTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("heading", { name: /Log daily progress/i })).toBeVisible();
+
+    await tasksTab.click();
+
+    await expect(tasksTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("heading", { name: "Tasks" })).toBeVisible();
+
+    await wpTab.click();
+
+    await expect(wpTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByText("WP-CIV-01")).toBeVisible();
+  });
   
   test("cross-module: permit data appears in Command Center", async ({ page }) => {
     await page.goto("/permit-sentinel");
