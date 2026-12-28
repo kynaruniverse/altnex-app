@@ -172,7 +172,7 @@ export default function CommandCenter() {
     if (!backupPreview || isRestoring) return;
 
     const confirmed = window.confirm(
-      "RESTORE BACKUP?\\n\\nThis will replace the current workspace's saved module data, tasks, work packages, daily progress, workspace configuration and map data with the backup.\n\nYour API keys and existing cloud history will not be changed.\n\nContinue?"
+      "RESTORE BACKUP?\n\nThis will replace the current workspace's saved module data, tasks, work packages, daily progress, workspace configuration and map data with the backup.\n\nYour API keys and existing cloud history will not be changed.\n\nContinue?"
     );
 
     if (!confirmed) return;

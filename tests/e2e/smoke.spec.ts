@@ -215,7 +215,9 @@ test.describe("ALTNEX smoke tests", () => {
       })),
     });
 
-    await expect(page.getByRole("alert")).toContainText("Workspace mismatch");
+    await expect(
+      page.locator('div[role="alert"]').filter({ hasText: "Workspace   mismatch" })
+    ).toBeVisible();
 
     const after = await page.evaluate(() =>
       Object.keys(localStorage)
