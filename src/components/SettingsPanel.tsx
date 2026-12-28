@@ -124,15 +124,15 @@ export default function SettingsPanel() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 w-full max-w-5xl mx-auto px-0 sm:px-1">
       <div>
-        <h1 className="text-2xl font-bold">Settings & Integrations</h1>
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Settings & Integrations</h1>
         <p className="text-sm text-neutral-400 mt-1">
           Keys are stored only in this browser and sent only to your own ALTNEX serverless functions over HTTPS.
         </p>
       </div>
 
-      <section className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 space-y-3">
+      <section className="bg-app-card border border-app-border rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
         <h2 className="font-semibold">☁️ Cloud Sync</h2>
         <p className="text-xs text-neutral-400">
           Optional. Once configured, module uploads save to both this browser and cloud storage, so the Command Center can sync across devices.
@@ -150,7 +150,7 @@ export default function SettingsPanel() {
                 value={settings.workspaceId}
                 onChange={(e) => update("workspaceId", e.target.value)}
                 placeholder="main"
-                className="flex-1 min-w-0 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm font-mono"
+                className="flex-1 min-w-0 min-h-11 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm font-mono focus:border-amber-500 focus:outline-none"
               />
               <button
                 type="button"
@@ -173,7 +173,7 @@ export default function SettingsPanel() {
               value={settings.supabaseUrl}
               onChange={(e) => update("supabaseUrl", e.target.value)}
               placeholder="https://xxxx.supabase.co"
-              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+              className="w-full min-h-11 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
             />
           </div>
           <div>
@@ -183,13 +183,13 @@ export default function SettingsPanel() {
               value={settings.supabaseAnonKey}
               onChange={(e) => update("supabaseAnonKey", e.target.value)}
               placeholder="eyJ..."
-              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+              className="w-full min-h-11 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
             />
           </div>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <button onClick={handleSave} className="bg-blue-600 hover:bg-blue-500 px-3 py-1.5 rounded text-sm">
+          <button onClick={handleSave} className="btn-gold-metallic min-h-11 px-4 py-2.5 rounded-lg text-sm">
             Save Settings
           </button>
           <button onClick={handleTestSupabase} className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 px-3 py-1.5 rounded text-sm">
@@ -214,7 +214,7 @@ export default function SettingsPanel() {
         {supabaseTest && <div className="text-xs text-neutral-300 bg-neutral-800 rounded px-2 py-1.5">{supabaseTest}</div>}
       </section>
 
-      <section className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 space-y-3">
+      <section className="bg-app-card border border-app-border rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
         <h2 className="font-semibold">🚧 Street Manager API (optional)</h2>
         <p className="text-xs text-neutral-400">
           Optional. CSV import remains fully functional without this. If you or a client has DfT Street Manager credentials, enter them here to let the backend call the live API on your behalf.
@@ -227,7 +227,7 @@ export default function SettingsPanel() {
               type="password"
               value={settings.streetManagerKey}
               onChange={(e) => update("streetManagerKey", e.target.value)}
-              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+              className="w-full min-h-11 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
             />
           </div>
           <div>
@@ -236,7 +236,7 @@ export default function SettingsPanel() {
               type="password"
               value={settings.streetManagerSecret}
               onChange={(e) => update("streetManagerSecret", e.target.value)}
-              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+              className="w-full min-h-11 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
             />
           </div>
           <div>
@@ -245,7 +245,7 @@ export default function SettingsPanel() {
               value={settings.streetManagerBaseUrl}
               onChange={(e) => update("streetManagerBaseUrl", e.target.value)}
               placeholder="https://api.sandbox.manage-roadworks.service.gov.uk"
-              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+              className="w-full min-h-11 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
             />
           </div>
         </div>
@@ -258,7 +258,7 @@ export default function SettingsPanel() {
         {smTest && <div className="text-xs text-neutral-300 bg-neutral-800 rounded px-2 py-1.5">{smTest}</div>}
       </section>
 
-      <section className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 space-y-3">
+      <section className="bg-app-card border border-app-border rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
         <h2 className="font-semibold">🤖 AI assistant (optional)</h2>
         <p className="text-xs text-neutral-400">
           Optional. Leave on "Rule-based" to use ALTNEX with zero keys. Choose Anthropic or OpenAI and paste your own key to enable free-form LLM answers; rule-based fallback still handles errors automatically.
@@ -270,7 +270,7 @@ export default function SettingsPanel() {
             <select
               value={settings.llmProvider}
               onChange={(e) => update("llmProvider", e.target.value as AltnexSettings["llmProvider"])}
-              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+              className="w-full min-h-11 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
             >
               <option value="none">Rule-based (no key, default)</option>
               <option value="anthropic">Anthropic (Claude)</option>
@@ -301,7 +301,7 @@ export default function SettingsPanel() {
         </div>
       </section>
 
-      <section className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 space-y-3">
+      <section className="bg-app-card border border-app-border rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
         <h2 className="font-semibold">🎯 Workspace, Targets &amp; OTDR Thresholds</h2>
         <p className="text-xs text-neutral-400">
           Project and sector targets plus client OTDR testing thresholds. Defaults follow Liam's client spec section 3.10 (splice 0.30 dB, connector 0.50 dB, splitter 11.0 dB, cable 0.25 dB/km, budget 23.0 dB).
@@ -312,7 +312,7 @@ export default function SettingsPanel() {
             <input
               value={wsCfg.projectName}
               onChange={(e) => setWsCfg({ ...wsCfg, projectName: e.target.value })}
-              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+              className="w-full min-h-11 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
             />
           </div>
           <div>
@@ -320,7 +320,7 @@ export default function SettingsPanel() {
             <input
               value={wsCfg.areaName}
               onChange={(e) => setWsCfg({ ...wsCfg, areaName: e.target.value })}
-              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+              className="w-full min-h-11 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
             />
           </div>
           <div>
@@ -329,7 +329,7 @@ export default function SettingsPanel() {
               type="number"
               value={wsCfg.projectTargetThp}
               onChange={(e) => setWsCfg({ ...wsCfg, projectTargetThp: Number(e.target.value) || 0 })}
-              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+              className="w-full min-h-11 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
             />
           </div>
           <div>
@@ -338,7 +338,7 @@ export default function SettingsPanel() {
               type="number"
               value={wsCfg.sectorTargetThp}
               onChange={(e) => setWsCfg({ ...wsCfg, sectorTargetThp: Number(e.target.value) || 0 })}
-              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+              className="w-full min-h-11 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
             />
           </div>
         </div>
@@ -349,7 +349,7 @@ export default function SettingsPanel() {
               type="number" step="0.01"
               value={wsCfg.otdrThresholds.splice_max_db}
               onChange={(e) => setWsCfg({ ...wsCfg, otdrThresholds: { ...wsCfg.otdrThresholds, splice_max_db: Number(e.target.value) || 0 } })}
-              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+              className="w-full min-h-11 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
             />
           </div>
           <div>
@@ -358,7 +358,7 @@ export default function SettingsPanel() {
               type="number" step="0.01"
               value={wsCfg.otdrThresholds.connector_max_db}
               onChange={(e) => setWsCfg({ ...wsCfg, otdrThresholds: { ...wsCfg.otdrThresholds, connector_max_db: Number(e.target.value) || 0 } })}
-              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+              className="w-full min-h-11 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
             />
           </div>
           <div>
@@ -367,7 +367,7 @@ export default function SettingsPanel() {
               type="number" step="0.1"
               value={wsCfg.otdrThresholds.splitter_max_db}
               onChange={(e) => setWsCfg({ ...wsCfg, otdrThresholds: { ...wsCfg.otdrThresholds, splitter_max_db: Number(e.target.value) || 0 } })}
-              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+              className="w-full min-h-11 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
             />
           </div>
           <div>
@@ -376,7 +376,7 @@ export default function SettingsPanel() {
               type="number" step="0.01"
               value={wsCfg.otdrThresholds.cable_loss_max_db_km}
               onChange={(e) => setWsCfg({ ...wsCfg, otdrThresholds: { ...wsCfg.otdrThresholds, cable_loss_max_db_km: Number(e.target.value) || 0 } })}
-              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+              className="w-full min-h-11 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
             />
           </div>
           <div>
@@ -385,7 +385,7 @@ export default function SettingsPanel() {
               type="number" step="0.5"
               value={wsCfg.otdrThresholds.budget_max_db}
               onChange={(e) => setWsCfg({ ...wsCfg, otdrThresholds: { ...wsCfg.otdrThresholds, budget_max_db: Number(e.target.value) || 0 } })}
-              className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+              className="w-full min-h-11 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
             />
           </div>
         </div>
@@ -417,7 +417,7 @@ export default function SettingsPanel() {
         </div>
       </section>
       
-      <section className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 space-y-3">
+      <section className="bg-app-card border border-app-border rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
         <h2 className="font-semibold">👷 Teams &amp; Crews</h2>
         <p className="text-xs text-neutral-400">
           Feeds Teams Active and Resource Allocation on the Dashboard. Roles: Build, Survey, Design, Test, Cabling.
@@ -432,7 +432,7 @@ export default function SettingsPanel() {
           <select
             value={newTeamRole}
             onChange={(e) => setNewTeamRole(e.target.value)}
-            className="bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+            className="min-h-11 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
           >
             {["Build", "Survey", "Design", "Test", "Cabling"].map((r) => (
               <option key={r} value={r}>{r}</option>
@@ -442,7 +442,7 @@ export default function SettingsPanel() {
             value={newTeamCrew}
             onChange={(e) => setNewTeamCrew(e.target.value)}
             placeholder="Crew / ref (optional)"
-            className="w-32 bg-neutral-800 border border-neutral-700 rounded px-2 py-1.5 text-sm"
+            className="w-32 min-h-11 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
           />
           <button
             type="button"
@@ -466,7 +466,7 @@ export default function SettingsPanel() {
         {wsCfg.teams.length > 0 ? (
           <div className="space-y-1">
             {wsCfg.teams.map((t) => (
-              <div key={t.id} className="flex items-center justify-between text-xs bg-neutral-800 rounded px-2 py-1.5">
+              <div key={t.id} className="flex items-center justify-between gap-3 text-xs bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-3">
                 <span>{t.name} · {t.role}{t.crew ? ` · ${t.crew}` : ""}</span>
                 <button
                   type="button"
@@ -483,7 +483,7 @@ export default function SettingsPanel() {
         )}
       </section>
 
-      <section className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 space-y-3">
+      <section className="bg-app-card border border-app-border rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
         <h2 className="font-semibold">📬 Morning Brief Auto-Delivery</h2>
         <p className="text-xs text-neutral-400">
           Automated delivery runs on the Vercel server (Vercel Cron), not in this browser. the cron doesn't see localStorage, so it reads from cloud storage using server-side env vars. Configure once in your Vercel project → <span className="text-neutral-200">Settings → Environment Variables</span>:
@@ -498,7 +498,7 @@ export default function SettingsPanel() {
       </section>
 
       <div className="flex flex-wrap gap-2 items-center">
-        <button onClick={handleSave} className="bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded text-sm font-medium">
+        <button onClick={handleSave} className="btn-gold-metallic min-h-11 px-5 py-2.5 rounded-lg text-sm font-medium">
           Save All Settings
         </button>
         <button onClick={handleClear} className="bg-neutral-800 hover:bg-red-900/50 border border-neutral-700 px-4 py-2 rounded text-sm">

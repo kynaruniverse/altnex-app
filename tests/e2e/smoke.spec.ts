@@ -162,6 +162,40 @@ test.describe("ALTNEX smoke tests", () => {
 
     expect(hasHorizontalOverflow).toBe(false);
   });
+
+  test("settings: all configuration sections render correctly on mobile", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/settings");
+
+    await expect(
+      page.getByRole("heading", { name: "Settings & Integrations" })
+    ).toBeVisible();
+
+    for (const heading of [
+      "Cloud Sync",
+      "Street Manager API (optional)",
+      "AI assistant (optional)",
+      "Workspace, Targets & OTDR Thresholds",
+      "Teams & Crews",
+      "Morning Brief Auto-Delivery",
+    ]) {
+      await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+    }
+
+    await expect(
+      page.getByRole("button", { name: "Save All Settings" })
+    ).toBeVisible();
+
+    await expect(
+      page.getByRole("button", { name: "Clear Keys from Browser" })
+    ).toBeVisible();
+
+    const hasHorizontalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth
+    );
+
+    expect(hasHorizontalOverflow).toBe(false);
+  });
   
   test("cross-module: permit data appears in Command Center", async ({ page }) => {
     await page.goto("/permit-sentinel");
