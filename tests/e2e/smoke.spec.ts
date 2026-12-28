@@ -196,6 +196,95 @@ test.describe("ALTNEX smoke tests", () => {
 
     expect(hasHorizontalOverflow).toBe(false);
   });
+
+  test("backup restore: rejects a backup from another workspace without changing data", async ({ page }) => {
+    await page.goto("/");
+
+    const before = await page.evaluate(() =>
+      Object.keys(localStorage)
+        .filter((key) => key.startsWith("altnex.main."))
+        .sort()
+    );
+
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "wrong-workspace.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify({
+        version: 3,
+        workspace_id: "different-workspace",
+      })),
+    });
+
+    await expect(page.getByRole("alert")).toContainText("Workspace mismatch");
+
+    const after = await page.evaluate(() =>
+      Object.keys(localStorage)
+        .filter((key) => key.startsWith("altnex.main."))
+        .sort()
+    );
+
+    expect(after).toEqual(before);
+  });
+
+  test("backup restore: valid backup displays preview and can be cancelled", async ({ page }) => {
+    await page.goto("/");
+
+    const backup = {
+      version: 3,
+      exported_at: "2026-12-28T12:00:00.000Z",
+      workspace_id: "main",
+      note: "Test backup",
+      snapshots: {
+        thp: null,
+        otdr: null,
+        permits: null,
+      },
+      history: [],
+      aux: {
+        tasks: [],
+        workpackages: [],
+        dailyprogress: [],
+        workspace: {
+          projectName: "Test",
+          areaName: "Test",
+          projectTargetThp: 100,
+          sectorTargetThp: 50,
+          otdrThresholds: {
+            splice_max_db: 0.3,
+            connector_max_db: 0.5,
+            splitter_max_db: 11,
+            cable_loss_max_db_km: 0.25,
+            budget_max_db: 23,
+          },
+          teams: [],
+          stages: {},
+          last_updated: "",
+        },
+        map: {
+          version: 1,
+          source: "",
+          imported_at: "",
+          layers: [],
+          points: [],
+          lines: [],
+          polygons: [],
+        },
+      },
+    };
+
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "valid-backup.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(backup)),
+    });
+
+    await expect(page.getByRole("heading", { name: "Restore preview" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Confirm Restore" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Cancel" }).click();
+
+    await expect(page.getByRole("heading", { name: "Restore preview" })).toHaveCount(0);
+  });
   
   test("cross-module: permit data appears in Command Center", async ({ page }) => {
     await page.goto("/permit-sentinel");

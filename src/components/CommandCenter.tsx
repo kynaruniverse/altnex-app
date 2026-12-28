@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
@@ -32,7 +32,13 @@ import {
   rolloutProgressSeries,
   activityFeed,
 } from "@/lib/deriveKpis";
-import { downloadBackup } from "@/lib/backup";
+import {
+  downloadBackup,
+  validateBackupPayload,
+  restoreBackup,
+  type BackupPayload,
+} from "@/lib/backup";
+import { getWorkspaceId } from "@/lib/settings";
 import { loadWorkspaceConfig, WorkspaceConfig, DEFAULT_WORKSPACE_CONFIG } from "@/lib/workspace";
 import { loadTasks, TaskItem } from "@/lib/tasks";
 import {
@@ -68,7 +74,12 @@ export default function CommandCenter() {
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [wps, setWps] = useState<WorkPackage[]>([]);
   const [dpEntries, setDpEntries] = useState<DailyProgress[]>([]);
-
+  const restoreInputRef = useRef<HTMLInputElement>(null);
+  const [backupPreview, setBackupPreview] = useState<BackupPayload | null>(null);
+  const [backupError, setBackupError] = useState("");
+  const [backupMessage, setBackupMessage] = useState("");
+  const [isRestoring, setIsRestoring] = useState(false);
+  
   useEffect(() => {
     if (store.thp?.total_spend_gbp !== undefined) {
       setSpendInput(String(store.thp.total_spend_gbp));
@@ -131,6 +142,61 @@ export default function CommandCenter() {
     downloadBackup(store, history);
   }
 
+  async function handleBackupFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+
+    if (!file) return;
+
+    setBackupPreview(null);
+    setBackupError("");
+    setBackupMessage("");
+
+    try {
+      const raw = await file.text();
+      const parsed: unknown = JSON.parse(raw);
+      const validation = validateBackupPayload(parsed, getWorkspaceId());
+
+      if (!validation.ok) {
+        setBackupError(validation.message);
+        return;
+      }
+
+      setBackupPreview(validation.payload);
+    } catch {
+      setBackupError("Could not read this file. Please select a valid ALTNEX JSON backup.");
+    }
+  }
+
+  async function handleRestore() {
+    if (!backupPreview || isRestoring) return;
+
+    const confirmed = window.confirm(
+      "RESTORE BACKUP?\\n\\nThis will replace the current workspace's saved module data, tasks, work packages, daily progress, workspace configuration and map data with the backup.\n\nYour API keys and existing cloud history will not be changed.\n\nContinue?"
+    );
+
+    if (!confirmed) return;
+
+    setIsRestoring(true);
+    setBackupError("");
+    setBackupMessage("");
+
+    try {
+      const result = await restoreBackup(backupPreview);
+      setBackupMessage(result.message);
+
+      if (result.ok) {
+        setBackupPreview(null);
+        refresh();
+        refreshHistory();
+      }
+    } catch (error) {
+      setBackupError(`Restore failed: ${(error as Error).message}`);
+    } finally {
+      setIsRestoring(false);
+    }
+  }
+  
   function handleClearAll() {
     if (!confirm("Clear all saved module snapshots? This does not delete data on the module pages themselves.")) return;
     clearAllSnapshots();
@@ -280,6 +346,21 @@ export default function CommandCenter() {
             <FloppyDisk size={14} weight="regular" />
             Backup JSON
           </button>
+          <input
+            ref={restoreInputRef}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            onChange={handleBackupFile}
+          />
+          <button
+            type="button"
+            onClick={() => restoreInputRef.current?.click()}
+            className="bg-app-card hover:bg-neutral-800 border border-app-border px-3 py-1.5 rounded-md text-sm flex items-center gap-1.5 transition-colors"
+          >
+            <ArrowClockwise size={14} weight="regular" />
+            Restore JSON
+          </button>          
           <button
             onClick={handleExport}
             disabled={!hasAnyData}
@@ -300,6 +381,102 @@ export default function CommandCenter() {
         </div>
       </div>
 
+      {backupError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-500/40 bg-red-950/30 p-4 text-sm text-red-200"
+        >
+          {backupError}
+        </div>
+      )}
+
+      {backupMessage && (
+        <div
+          role="status"
+          className="rounded-lg border border-app-border bg-app-card p-4 text-sm text-neutral-200"
+        >
+          {backupMessage}
+        </div>
+      )}
+
+      {backupPreview && (
+        <section className="rounded-xl border border-gold/40 bg-app-card p-4 space-y-4">
+          <div>
+            <h2 className="font-semibold text-gold">Restore preview</h2>
+            <p className="text-sm text-neutral-400 mt-1">
+              Backup exported {new Date(backupPreview.exported_at).toLocaleString("en-GB")}
+              {" · "}Workspace: {backupPreview.workspace_id}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+            <div>
+              <p className="text-neutral-400">Core snapshots</p>
+              <p className="font-semibold">
+                {[
+                  backupPreview.snapshots.thp,
+                  backupPreview.snapshots.otdr,
+                  backupPreview.snapshots.permits,
+                ].filter(Boolean).length} / 3
+              </p>
+            </div>
+            <div>
+              <p className="text-neutral-400">Tasks</p>
+              <p className="font-semibold">{backupPreview.aux?.tasks?.length ?? 0}</p>
+            </div>
+            <div>
+              <p className="text-neutral-400">Work packages</p>
+              <p className="font-semibold">{backupPreview.aux?.workpackages?.length ?? 0}</p>
+            </div>
+            <div>
+              <p className="text-neutral-400">Daily progress</p>
+              <p className="font-semibold">{backupPreview.aux?.dailyprogress?.length ?? 0}</p>
+            </div>
+            <div>
+              <p className="text-neutral-400">Map points</p>
+              <p className="font-semibold">{backupPreview.aux?.map?.points.length ?? 0}</p>
+            </div>
+            <div>
+              <p className="text-neutral-400">Map lines</p>
+              <p className="font-semibold">{backupPreview.aux?.map?.lines.length ?? 0}</p>
+            </div>
+            <div>
+              <p className="text-neutral-400">Map polygons</p>
+              <p className="font-semibold">{backupPreview.aux?.map?.polygons.length ?? 0}</p>
+            </div>
+            <div>
+              <p className="text-neutral-400">Workspace config</p>
+              <p className="font-semibold">Included</p>
+            </div>
+          </div>
+
+          <p className="text-xs text-neutral-400">
+            This replaces the current workspace's local module data. API credentials
+            are excluded. Existing cloud history is preserved and is not imported
+            from this file.
+          </p>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleRestore}
+              disabled={isRestoring}
+              className="bg-gold hover:bg-gold-hl text-neutral-950 disabled:opacity-50 px-4 py-2 rounded-md text-sm font-semibold"
+            >
+              {isRestoring ? "Restoring..." : "Confirm Restore"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setBackupPreview(null)}
+              disabled={isRestoring}
+              className="bg-app-bg hover:bg-neutral-900 border border-app-border px-4 py-2 rounded-md text-sm"
+            >
+              Cancel
+            </button>
+          </div>
+        </section>
+      )}
+      
       {!hasAnyData && (
         <div className="bg-app-card border border-app-border rounded-xl p-8 text-center">
           <div className="text-4xl mb-3">🎯</div>
